@@ -912,12 +912,24 @@
     }
   }
 
+  let modalReturnFocus = null;
+  function modalFocusables() {
+    return [...$('modal').querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+  }
   function openModal(title, html) {
+    if ($('modal').hidden) modalReturnFocus = document.activeElement;
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = html;
     $('modal').hidden = false;
+    $('shell').inert = true;
+    $('modal-close').focus();
   }
-  function closeModal() { $('modal').hidden = true; }
+  function closeModal() {
+    if ($('modal').hidden) return;
+    $('modal').hidden = true;
+    $('shell').inert = false;
+    if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
+  }
 
   // ---------- inbox ----------
 
@@ -1166,7 +1178,14 @@
       if (event.target === $('modal')) closeModal();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') closeModal();
+      if ($('modal').hidden) return;
+      if (event.key === 'Escape') { closeModal(); return; }
+      if (event.key !== 'Tab') return;
+      const items = modalFocusables();
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
     $('tpl-start').addEventListener('click', startTemplate);
 

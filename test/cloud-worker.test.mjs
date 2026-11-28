@@ -286,6 +286,38 @@ test('events reject duplicate/backward cursors and propagate non-retryable authe
   assert.equal(forbidden.calls.length, 1)
 })
 
+test('event pages reject sequence and nextCursor gaps before exposing incomplete pages', async () => {
+  for (const payload of [
+    { events: [{ sequence: 2 }], nextCursor: 2, hasMore: true, state: 'running' },
+    { events: [{ sequence: 1 }], nextCursor: 2, hasMore: true, state: 'running' },
+    { events: [], nextCursor: 1, hasMore: false, state: 'running' },
+  ]) {
+    const { provider, calls } = setup(() => response(payload))
+    const seen = []
+    await assert.rejects((async () => {
+      for await (const event of provider.events('worker-1', leaseOptions())) seen.push(event)
+    })(), { code: 'CLOUD_WORKER_EVENT_CURSOR' })
+    assert.deepEqual(seen, [], 'a gap must fail rather than yield a seemingly complete page')
+    assert.equal(calls.length, 1)
+  }
+})
+
+test('cancel and finalize idempotency keys are stable per worker operation and fence', async () => {
+  const { provider, calls } = setup(call => call.url.endsWith('/cancel')
+    ? response({ workerId: call.url.includes('/worker-2/') ? 'worker-2' : 'worker-1', state: 'cancelling' })
+    : response({ workerId: 'worker-1', state: 'succeeded', manifest: { entries: [artifact()] } }))
+  await provider.cancel('worker-1', leaseOptions())
+  await provider.cancel('worker-1', leaseOptions())
+  await provider.finalizeArtifacts('worker-1', leaseOptions())
+  await provider.finalizeArtifacts('worker-1', leaseOptions())
+  await provider.cancel('worker-1', leaseOptions({ lease: { ...LEASE, fencingToken: 8 } }))
+  await provider.cancel('worker-2', leaseOptions())
+  const keys = calls.map(call => call.headers.get('Idempotency-Key'))
+  assert.equal(keys[0], keys[1])
+  assert.equal(keys[2], keys[3])
+  assert.equal(new Set(keys).size, 4, 'operation, fence, and worker each partition idempotency')
+})
+
 test('close disconnects subscriptions without cancelling the remote worker', async () => {
   const firstCall = deferred()
   const { provider, calls } = setup((call) => {

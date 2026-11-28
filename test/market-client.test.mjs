@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import dns from 'node:dns/promises'
+import https from 'node:https'
+import { Readable } from 'node:stream'
 import test from 'node:test'
 
 import {
@@ -45,6 +49,7 @@ function client(fetchImpl, options = {}) {
     trustedPublicKeys: { 'test-market': PUBLIC_KEY },
     nodeVersion: RUNTIME.node,
     dshVersion: RUNTIME.dsh,
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
     ...options,
   })
 }
@@ -120,6 +125,51 @@ test('SSRF targets, non-HTTPS URLs, credentials, suffix hosts and private DNS an
   })
   await rejectsCode(() => privateDns.search(), 'SSRF_BLOCKED')
   assert.equal(fetched, false)
+})
+
+test('production construction enables DNS lookup and rejects private answers before fetch', async t => {
+  const originalLookup = dns.lookup
+  t.mock.method(dns, 'lookup', async () => [{ address: '10.1.2.3', family: 4 }])
+  let fetched = false
+  try {
+    const market = new MarketClient({
+      fetchImpl: async () => { fetched = true; return jsonResponse({ items: [] }) },
+      trustedPublicKeys: { 'test-market': PUBLIC_KEY },
+    })
+    assert.equal(typeof market.lookup, 'function')
+    await rejectsCode(() => market.search(), 'SSRF_BLOCKED')
+    assert.equal(fetched, false)
+  } finally {
+    dns.lookup = originalLookup
+  }
+})
+
+test('the production HTTPS transport pins connection lookup to validated addresses', async t => {
+  let requestOptions
+  let lookups = 0
+  t.mock.method(https, 'request', (options, onResponse) => {
+    requestOptions = options
+    const request = new EventEmitter()
+    request.end = () => {
+      const response = Readable.from([Buffer.from('{"items":[]}')])
+      response.statusCode = 200
+      response.statusMessage = 'OK'
+      response.headers = { 'content-type': 'application/json' }
+      onResponse(response)
+    }
+    return request
+  })
+  const market = new MarketClient({
+    trustedPublicKeys: { 'test-market': PUBLIC_KEY },
+    lookup: async () => { lookups += 1; return [{ address: '93.184.216.34', family: 4 }] },
+  })
+  await market.search()
+  assert.equal(lookups, 1)
+  assert.equal(requestOptions.servername, 'registry.npmjs.org')
+  const addresses = await new Promise((resolve, reject) => {
+    requestOptions.lookup('registry.npmjs.org', { all: true }, (error, value) => error ? reject(error) : resolve(value))
+  })
+  assert.deepEqual(addresses, [{ address: '93.184.216.34', family: 4 }])
 })
 
 test('every redirect status and a followed cross-origin response are forbidden', async () => {

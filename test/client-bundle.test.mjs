@@ -107,6 +107,7 @@ test('second-batch payload builders preserve the backend contracts', async () =>
 
 test('global assistant saves carry immutable identity, fixed scopes and optimistic revisions', async () => {
   const { exports } = await materialize()
+  assert.equal(exports.assistantDraftFromProfile({}).name, '超级智能体')
   const draft = exports.assistantDraftFromProfile({ name: 'Old', avatar: 'assistant', role: 'assistant',
     id: 'global-assistant', revision: 7, tools: ['read_file'], permissions: ['workspace.read'] })
   Object.assign(draft, { name: ' Release Assistant ', avatar: 'bot', provider: ' local ', model: ' test/model ',
@@ -137,7 +138,8 @@ test('approval risk is translated first and raw tool details stay collapsed', as
   assert.equal(translated.recommendation, '请确认目录后允许。')
   assert.deepEqual(translated.details[0], ['工具', 'shell.execute'])
   assert.match(exports.approvalRiskView({ toolName: 'shell.execute' }).impact, /可能修改文件/)
-  assert.match(exports.approvalRiskView({ toolName: 'shell.execute', callArguments: '{"cmd":"rm -rf build"}' }).impact, /cmd/)
+  assert.doesNotMatch(exports.approvalRiskView({ toolName: 'shell.execute', callArguments: '{"cmd":"rm -rf build"}' }).impact, /cmd/)
+  assert.match(exports.approvalRiskView({ toolName: 'shell.execute', callArguments: '{"cmd":"rm -rf build"}' }).impact, /执行命令/)
   assert.match(exports.approvalRiskView({ toolName: 'read_file' }).impact, /预计读取信息/)
 
   const approval = { id: 'approval-1', kind: 'approval', toolName: 'shell.execute', callArguments: '{"cmd":"rm -rf build"}',
@@ -381,15 +383,13 @@ test('the ready panel links a task receipt, a scoped follow-up, and a direct art
   const nodes = render()
   button(nodes, first.goal).props.onClick()
   button(nodes, '补充要求').props.onClick()
-  button(nodes, 'feedback.md').props.onClick()
+  button(nodes, 'Feedback.md').props.onClick()
   assert.equal(actions[0].taskId, goal.id)
   assert.equal(actions[1].run.id, goal.id)
   assert.equal(actions[2].run.parentSessionId, 'chat-b')
   assert.equal(actions[2].item.href, 'feedback.md')
-  assert.ok(nodes.some(node => node.children.includes('等待 Draft')))
-  button(nodes, '补充阶段要求 Review').props.onClick()
-  assert.equal(actions.at(-1).run.id, goal.id)
-  assert.equal(actions.at(-1).phase.id, 'p2')
+  assert.ok(nodes.some(node => node.children.includes('等待前置阶段')))
+  assert.equal(button(nodes, '补充阶段要求 Review'), undefined, 'phase follow-up is merged into the task-level action')
   // Phase receipts update the single task card instead of adding another card.
   const withPhase = render()
   const phaseButton = withPhase.find(node => node.type === 'button'
@@ -406,7 +406,9 @@ test('assistant replies use bubbles and task receipts collapse into one card', a
       { id: 'phase-reply', role: 'assistant', text: '阶段已完成。',
         receipt: 'accepted', taskId: 'goal-1', phaseId: 'p2', runId: 'run-phase', at: Date.now() },
     ],
-    workbench: { name: '测试工作台', projects: [], runs: [], inbox: [], goals: [
+    workbench: { name: '测试工作台', projects: [], runs: [
+      { id: 'run-phase', goal: '阶段执行', status: 'completed', createdAt: Date.now() },
+    ], inbox: [], goals: [
       { id: 'goal-1', title: '处理任务', goal: '处理任务', status: 'running', phases: [
         { id: 'p1', status: 'completed' }, { id: 'p2', status: 'running' },
       ] },
@@ -424,6 +426,364 @@ test('assistant replies use bubbles and task receipts collapse into one card', a
   assert.ok(textOf(cards[0]).includes('已完成 1/2 阶段'))
   assert.equal(textOf(nodes).includes('已接下这项任务'), false, 'generic receipt prose is not duplicated')
   assert.equal(textOf(nodes).includes('阶段已完成。'), false, 'phase receipts do not add duplicate cards')
+})
+
+test('multiple dispatched sessions render as one deduplicated card strip with type labels', async () => {
+  const now = Date.now()
+  const goals = [
+    { id: 'g1', goal: '这是一个源码目录盘点任务。请只读检查。', status: 'running', startedAt: now - 115_000, phases: [] },
+    { id: 'g2', goal: 'Git 工作树审计', status: 'completed', startedAt: now - 135_000, finishedAt: now - 60_000, phases: [] },
+    { id: 'g3', goal: '发布产物核验', status: 'queued', phases: [] },
+  ]
+  const card = await panelHarness({
+    messages: [{ id: 'dispatch-1', role: 'assistant', text: '已派出多个会话', taskIds: ['g1', 'g2', 'g3', 'g2'], at: now }],
+    workbench: { goals, runs: [], inbox: [] },
+  })
+  const nodes = card.render()
+  const strip = nodes.find(node => node.props?.className === 'dsa-dispatch-strip')
+  assert.ok(strip)
+  const cards = [...walkTree(strip)].filter(node => node.props?.className === 'dsa-dispatch-card')
+  assert.equal(cards.length, 3)
+  assert.equal(cards[0].props['aria-label'], '打开任务 源码目录盘点任务')
+  assert.ok(textOf(strip).includes('任务'))
+  assert.ok(textOf(strip).includes('源码目录盘点任务'))
+  assert.equal(textOf(strip).includes('请只读检查'), false)
+  assert.match(textOf(strip), /进行中 · .*分.*秒/)
+  assert.match(textOf(strip), /已完成 · .*分.*秒/)
+  await cards[1].props.onClick()
+  assert.equal(card.model().selectedGoalId, 'g2')
+})
+
+test('worker and phase dispatch cards expose their type and parent task', async () => {
+  const goal = {
+    id: 'goal-1', goal: '统一交付目标', status: 'running',
+    subtasks: [
+      { index: 1, title: '前端工作线', status: 'running', childId: 'child-1' },
+      { index: 2, title: '测试工作线', status: 'completed', childId: 'child-2' },
+      { index: 3, title: '重复子会话', status: 'completed', childId: 'child-2' },
+    ],
+    phases: [],
+  }
+  const workerCard = await panelHarness({
+    messages: [{ id: 'worker-dispatch', role: 'assistant', text: '已派出子会话', taskId: goal.id }],
+    workbench: { goals: [goal], runs: [], inbox: [] },
+  })
+  const workerStrip = workerCard.render().find(node => node.props?.className === 'dsa-dispatch-strip')
+  const workerCards = [...walkTree(workerStrip)].filter(node => node.props?.className === 'dsa-dispatch-card')
+  assert.equal(workerCards.length, 2)
+  assert.equal(workerCards[0].props['aria-label'], '打开子会话 前端工作线')
+  assert.ok(textOf(workerStrip).includes('统一交付目标'))
+
+  const phaseGoal = {
+    id: 'goal-2', goal: '阶段交付目标', status: 'running', subtasks: [],
+    phases: [
+      { id: 'p1', title: '设计阶段', status: 'completed', runId: 'run-p1' },
+      { id: 'p2', title: '构建阶段', status: 'running', runId: 'run-p2' },
+      { id: 'p3', title: '重复阶段', status: 'running', runId: 'run-p2' },
+    ],
+  }
+  const phaseCard = await panelHarness({
+    messages: [{ id: 'phase-dispatch', role: 'assistant', text: '已派出阶段', taskId: phaseGoal.id }],
+    workbench: { goals: [phaseGoal], runs: [], inbox: [] },
+  })
+  const phaseStrip = phaseCard.render().find(node => node.props?.className === 'dsa-dispatch-strip')
+  const phaseCards = [...walkTree(phaseStrip)].filter(node => node.props?.className === 'dsa-dispatch-card')
+  assert.equal(phaseCards.length, 2)
+  assert.equal(phaseCards[0].props['aria-label'], '打开阶段 设计阶段')
+  assert.ok(textOf(phaseStrip).includes('阶段交付目标'))
+})
+
+test('worker dispatch cards open their parent run before the child session', async () => {
+  const originalFetch = globalThis.fetch
+  const goal = {
+    id: 'goal-1', goal: '统一交付目标', status: 'running',
+    subtasks: [
+      { index: 1, title: '前端工作线', status: 'running', childId: 'child-1' },
+      { index: 2, title: '测试工作线', status: 'completed', childId: 'child-2' },
+    ],
+    phases: [],
+  }
+  const requests = []
+  globalThis.fetch = async url => {
+    requests.push(url)
+    if (url.includes('/worker/child-1?')) return { ok: true, status: 200, json: async () => ({ ok: true, data: { title: '前端工作线', records: [] } }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: { ...goal, parentSessionId: 'owner' } }) }
+  }
+  try {
+    const card = await panelHarness({
+      messages: [{ id: 'worker-open', role: 'assistant', text: '已派出子会话', taskId: goal.id }],
+      workbench: { goals: [goal], runs: [], inbox: [] },
+    })
+    const strip = card.render().find(node => node.props?.className === 'dsa-dispatch-strip')
+    const workerCard = [...walkTree(strip)].find(node => node.props?.className === 'dsa-dispatch-card')
+    await workerCard.props.onClick()
+    assert.ok(requests.some(url => url.includes('/runs/goal-1?')), JSON.stringify(requests))
+    assert.ok(requests.some(url => url.includes('/worker/child-1?')), JSON.stringify(requests))
+    assert.equal(card.model().detail.id, goal.id)
+    assert.equal(card.model().workerSession.id, 'child-1')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('openRun ignores stale responses and shows inline retry state', async () => {
+  const originalFetch = globalThis.fetch
+  const first = deferred()
+  const second = deferred()
+  globalThis.fetch = async url => url.includes('/runs/run-a?') ? first.promise : second.promise
+  try {
+    const card = await panelHarness({ detail: { id: 'run-old', goal: '旧详情', status: 'completed' } })
+    const openingA = card.dispatch({ type: 'openRun', runId: 'run-a', owner: 'owner' })
+    assert.equal(card.model().detail, null, 'switching runs clears the previous detail immediately')
+    assert.equal(card.model().detailBusy, true)
+    const loadingCard = await panelHarness({ detailBusy: true, detailTarget: { runId: 'run-a', owner: 'owner' } })
+    const loading = loadingCard.render().find(node => String(node.props?.className ?? '').includes('loading-stale'))
+    assert.ok(loading, 'the pending run exposes the stale-detail loading state')
+    assert.equal(loading.props['aria-busy'], 'true')
+    const openingB = card.dispatch({ type: 'openRun', runId: 'run-b', owner: 'owner' })
+    second.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-b', goal: 'B', status: 'running' } }) })
+    await openingB
+    first.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-a', goal: 'A', status: 'running' } }) })
+    await openingA
+    assert.equal(card.model().detail.id, 'run-b')
+    assert.equal(card.model().detailBusy, false)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  let failRun = true
+  globalThis.fetch = async url => {
+    if (url.includes('/runs/run-c?') && failRun) {
+      failRun = false
+      return { ok: false, status: 503, json: async () => ({ message: '暂时不可用' }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-c', goal: 'C', status: 'running' } }) }
+  }
+  try {
+    const card = await panelHarness()
+    await card.dispatch({ type: 'openRun', runId: 'run-c', owner: 'owner' })
+    assert.equal(card.model().detail, null)
+    assert.match(card.model().detailError, /暂时不可用/)
+    await card.dispatch({ type: 'retryRun' })
+    assert.equal(card.model().detail.id, 'run-c')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('openWorker ignores stale child and parent responses and clears stale detail on failure', async () => {
+  const originalFetch = globalThis.fetch
+  const sessionResponse = deferred()
+  globalThis.fetch = async () => sessionResponse.promise
+  try {
+    const card = await panelHarness({ detail: { id: 'run-1', parentSessionId: 'owner' } })
+    const opening = card.dispatch({ type: 'openWorker', runId: 'run-1', childId: 'child-a' })
+    card.setSession('chat-b')
+    sessionResponse.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { title: 'A', records: [] } }) })
+    await opening
+    assert.equal(card.model().workerSession, null)
+    assert.equal(card.model().detail.id, 'run-1')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  const first = deferred()
+  const second = deferred()
+  globalThis.fetch = async url => url.includes('/worker/child-a?') ? first.promise : second.promise
+  try {
+    const card = await panelHarness({ detail: { id: 'run-1', parentSessionId: 'owner' } })
+    const openingA = card.dispatch({ type: 'openWorker', runId: 'run-1', childId: 'child-a' })
+    const openingB = card.dispatch({ type: 'openWorker', runId: 'run-1', childId: 'child-b' })
+    second.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { title: 'B', records: [] } }) })
+    await openingB
+    first.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { title: 'A', records: [] } }) })
+    await openingA
+    assert.equal(card.model().workerSession.id, 'child-b')
+    assert.equal(card.model().workerSession.title, 'B')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  const parentA = deferred()
+  globalThis.fetch = async url => {
+    if (url.includes('/runs/run-a?')) return parentA.promise
+    if (url.includes('/runs/run-b?')) return { ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-b', parentSessionId: 'owner' } }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: { title: 'B child', records: [] } }) }
+  }
+  try {
+    const card = await panelHarness({ detail: { id: 'run-old', goal: '旧任务', parentSessionId: 'owner' } })
+    const openingA = card.dispatch({ type: 'openWorker', runId: 'run-a', childId: 'child-a' })
+    assert.equal(card.model().detail, null)
+    assert.equal(card.model().detailBusy, true)
+    await card.dispatch({ type: 'openWorker', runId: 'run-b', childId: 'child-b' })
+    parentA.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-a', parentSessionId: 'owner' } }) })
+    await openingA
+    assert.equal(card.model().detail.id, 'run-b')
+    assert.equal(card.model().workerSession.id, 'child-b')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  globalThis.fetch = async () => { throw new Error('父任务不可用') }
+  try {
+    const card = await panelHarness({ detail: { id: 'run-old', goal: '旧任务', parentSessionId: 'owner' } })
+    await card.dispatch({ type: 'openWorker', runId: 'run-c', childId: 'child-c' })
+    assert.equal(card.model().detail, null)
+    assert.equal(card.model().detailBusy, false)
+    assert.match(card.model().detailError, /父任务不可用/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('worker inline retry keeps the child target after a parent load failure', async () => {
+  const originalFetch = globalThis.fetch
+  let parentAttempts = 0
+  globalThis.fetch = async url => {
+    if (url.includes('/worker/child-c?')) return { ok: true, status: 200, json: async () => ({ ok: true, data: { title: 'C', records: [] } }) }
+    parentAttempts += 1
+    if (parentAttempts === 1) return { ok: false, status: 503, json: async () => ({ message: 'parent unavailable' }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-c', parentSessionId: 'owner', goal: 'C', status: 'running' } }) }
+  }
+  try {
+    const card = await panelHarness()
+    await card.dispatch({ type: 'openWorker', runId: 'run-c', childId: 'child-c' })
+    assert.equal(card.model().detail, null)
+    assert.match(card.model().detailError, /parent unavailable|操作未完成/)
+    assert.equal(card.model().detailTarget.childId, 'child-c')
+    await card.dispatch({ type: 'retryRun' })
+    assert.equal(card.model().detail.id, 'run-c')
+    assert.equal(card.model().workerSession.id, 'child-c')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('retryPreview ignores stale responses after another artifact opens', async () => {
+  const originalFetch = globalThis.fetch
+  const first = deferred()
+  globalThis.fetch = async url => {
+    if (url.endsWith('/a.md')) return first.promise
+    return { ok: true, status: 200, text: async () => 'B body' }
+  }
+  try {
+    const card = await panelHarness({ preview: { name: 'A', url: '/a.md', kind: 'md', item: {} } })
+    const retryingA = card.dispatch({ type: 'retryPreview' })
+    await card.dispatch({ type: 'artifact', item: { name: 'B', href: 'b.md', runId: 'run-1', owner: 'owner' } })
+    first.resolve({ ok: true, status: 200, text: async () => 'A body' })
+    await retryingA
+    assert.match(card.model().preview.url, /b\.md/)
+    assert.equal(card.model().previewText, 'B body')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  const failedRetry = deferred()
+  globalThis.fetch = async url => {
+    if (url.endsWith('/a.md')) return failedRetry.promise
+    return { ok: true, status: 200, text: async () => 'B body' }
+  }
+  try {
+    const card = await panelHarness({ preview: { name: 'A', url: '/a.md', kind: 'md', item: {} } })
+    const retryingA = card.dispatch({ type: 'retryPreview' })
+    await card.dispatch({ type: 'artifact', item: { name: 'B', href: 'b.md', runId: 'run-1', owner: 'owner' } })
+    failedRetry.resolve({ ok: false, status: 503, text: async () => 'A failed' })
+    await retryingA
+    assert.match(card.model().preview.url, /b\.md/)
+    assert.equal(card.model().previewText, 'B body')
+    assert.equal(card.model().previewError, '')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('openRun and preview retry ignore responses after a session switch', async () => {
+  const originalFetch = globalThis.fetch
+  const runResponse = deferred()
+  const previewResponse = deferred()
+  globalThis.fetch = async url => url.includes('/runs/run-a?') ? runResponse.promise : previewResponse.promise
+  try {
+    const card = await panelHarness()
+    const opening = card.dispatch({ type: 'openRun', runId: 'run-a', owner: 'owner' })
+    card.setSession('chat-b')
+    runResponse.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-a', goal: 'A' } }) })
+    await opening
+    assert.equal(card.model().detail, null)
+
+    const previewCard = await panelHarness({ preview: { name: 'A', url: '/a.md', kind: 'md', item: {} } })
+    const retrying = previewCard.dispatch({ type: 'retryPreview' })
+    previewCard.setSession('chat-c')
+    previewResponse.resolve({ ok: false, status: 503, text: async () => 'failed' })
+    await retrying
+    assert.equal(previewCard.model().previewText, '')
+    assert.equal(previewCard.model().previewError, '')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('user messages show 已读 only after acceptance and assistant messages never show 已送达', async () => {
+  const card = await panelHarness({ messages: [
+    { id: 'u-pending', role: 'user', text: '等待宿主确认', pending: true, accepted: true, readAt: 1, at: 1 },
+    { id: 'u-router', role: 'user', text: '路由消息已收到', readAt: 2, at: 2 },
+    { id: 'u-live', role: 'user', text: '实时消息已收到', accepted: true, at: 3 },
+    { id: 'reply-u-router', role: 'assistant', text: '收到，开始处理。', receipt: 'delivered', at: 4 },
+  ] })
+  const nodes = card.render()
+  const pending = nodes.find(node => node.props?.className === 'dsa-user' && textOf(node).includes('等待宿主确认'))
+  const routed = nodes.find(node => node.props?.className === 'dsa-user' && textOf(node).includes('路由消息已收到'))
+  const live = nodes.find(node => node.props?.className === 'dsa-user' && textOf(node).includes('实时消息已收到'))
+  assert.ok(pending && routed && live)
+  assert.equal(textOf(pending).includes('已读'), false, 'a pending row is not read yet')
+  assert.equal(textOf(routed).includes('已读'), true, 'router receipt time marks the user row')
+  assert.equal(textOf(live).includes('已读'), true, 'the authoritative host event marks the user row')
+  assert.equal(textOf(nodes).includes('已送达'), false)
+})
+
+test('router snapshots preserve live read state and reconcile duplicate user ids', async () => {
+  const { exports } = await materialize()
+  const merged = exports.mergeRouterMessages([
+    { id: 'user-local', role: 'user', text: '同一句话', at: 100, accepted: true },
+    { id: 'pending-local', role: 'user', text: '还在发送', at: 100, pending: true },
+    { id: 'old-local', role: 'user', text: '历史消息', at: 100 },
+    { id: 'assistant-local', role: 'assistant', text: '正在输出', at: 100, streaming: true },
+  ], [
+    { id: 'command-1', role: 'user', text: '同一句话', at: 101, readAt: 102 },
+    { id: 'command-old', role: 'user', text: '历史消息', at: 101 },
+    { id: 'reply-command-old', role: 'assistant', text: '收到。', at: 102 },
+  ], 103)
+  assert.equal(merged.filter(message => message.text === '同一句话').length, 1)
+  assert.equal(merged.find(message => message.text === '同一句话').id, 'command-1')
+  assert.equal(merged.find(message => message.text === '同一句话').accepted, true)
+  assert.equal(merged.find(message => message.text === '同一句话').readAt, 102)
+  assert.equal(merged.find(message => message.text === '历史消息').readAt, 101, 'an assistant reply backfills older read state')
+  assert.equal(merged.find(message => message.id === 'pending-local').pending, true)
+  assert.equal(merged.find(message => message.id === 'assistant-local').streaming, true)
+})
+
+test('authoritative user events settle pending rows and mark replayed rows as read', async () => {
+  const { exports } = await materialize()
+  const base = { messages: [{ id: 'u-local', role: 'user', text: '你好', pending: true, at: 1 }], typing: false }
+  const settled = exports.applySessionEvent(base, { type: 'user/message', data: { content: '你好' }, time: 2 })
+  assert.equal(settled.messages.length, 1)
+  assert.equal(settled.messages[0].pending, false)
+  assert.equal(settled.messages[0].accepted, true)
+  const replayed = exports.applySessionEvent({ messages: [], typing: false }, { type: 'user/message', data: { content: '重放消息' }, time: 3 })
+  assert.equal(replayed.messages.length, 1)
+  assert.equal(replayed.messages[0].accepted, true)
+})
+
+test('assistant process rows stay collapsed behind one disclosure', async () => {
+  const card = await panelHarness({ messages: [{
+    id: 'process-1', role: 'assistant', text: '已完成。', reasoning: '核对输入与输出。',
+    tools: [{ callId: 't1', name: 'read_file', status: 'completed', arguments: '{"path":"input.txt"}' }], at: 1,
+  }] })
+  const nodes = card.render()
+  const details = nodes.find(node => node.props?.className === 'dsa-process-details')
+  assert.ok(details)
+  assert.ok(textOf(details).includes('查看过程'))
+  assert.equal(details.props.open, undefined)
+  assert.ok(textOf(details).includes('读取文件'))
 })
 
 test('assistant markdown keeps paragraphs and renders markdown, bare, and autolinks', async () => {
@@ -540,6 +900,7 @@ async function panelHarness(patch = {}, options = {}) {
   return {
     render,
     model: () => currentModel,
+    setSession: sessionId => { currentModel = { ...currentModel, sessionId }; render() },
     renderedModel: () => renderedModel,
     dispatch: action => {
       firstPanelHook = true
@@ -562,15 +923,16 @@ test('the workbench stays closed by default, switches tabs, and reopens after th
   assert.ok(nodes.some(node => (node.children ?? []).includes('超级智能体')))
   assert.equal(nodes.some(node => (node.children ?? []).includes('模型：')), false, 'technical identity metadata is not repeated')
   assert.equal(nodes.some(node => (node.children ?? []).includes('当前工作区：')), false, 'the rail does not repeat composer context')
-  assert.equal(tab('概览').props['aria-selected'], true)
-  assert.equal(tab('概览').props.id, 'dsa-tab-overview')
-  assert.equal(nodes.find(node => node.props?.id === 'dsa-rail-overview')?.props['aria-labelledby'], 'dsa-tab-overview')
-
-  tab('任务').props.onClick()
-  nodes = card.render()
   assert.equal(tab('任务').props['aria-selected'], true)
+  assert.equal(tab('任务').props.id, 'dsa-tab-tasks')
+  assert.equal(nodes.find(node => node.props?.id === 'dsa-rail-tasks')?.props['aria-labelledby'], 'dsa-tab-tasks')
   assert.equal(nodes.find(node => node.props?.['aria-label'] === '任务列表')?.props.hidden, false)
   assert.ok(nodes.some(node => node.props?.className === 'dsa-rail-scrim'), 'the same rail can become the narrow drawer scrim')
+
+  tab('更多').props.onClick()
+  nodes = card.render()
+  assert.equal(tab('更多').props['aria-selected'], true)
+  assert.equal(nodes.find(node => node.props?.id === 'dsa-rail-more')?.props.hidden, false)
 
   nodes.find(node => node.props?.['aria-label'] === '侧栏').props.onClick()
   nodes = card.render()
@@ -578,7 +940,7 @@ test('the workbench stays closed by default, switches tabs, and reopens after th
   nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '侧栏').props.onClick()
   nodes = card.render()
   assert.equal(nodes.some(node => node.type === 'aside'), true, 'the header reopens the current view')
-  assert.equal(tab('概览').props['aria-selected'], true)
+  assert.equal(tab('更多').props['aria-selected'], true)
 })
 
 test('a workspace suggestion offers one recommended choice and a change path', async () => {
@@ -641,7 +1003,7 @@ test('the empty composer keeps one primary path and discloses secondary input to
     'the default workspace still has a reachable switcher')
 })
 
-test('today summary is deterministic and the overview makes no model request', async () => {
+test('today summary remains deterministic and the merged task view makes no model request', async () => {
   const { exports } = await materialize()
   const now = new Date(2026, 10, 25, 12)
   const iso = (year, month, day) => new Date(year, month, day, 9).toISOString()
@@ -664,18 +1026,13 @@ test('today summary is deterministic and the overview makes no model request', a
   })
   const originalFetch = globalThis.fetch
   let calls = 0
-  globalThis.fetch = async () => { calls += 1; throw new Error('overview must not fetch a model') }
+  globalThis.fetch = async () => { calls += 1; throw new Error('task view must not fetch a model') }
   try {
     const card = await panelHarness({ workbench: model.workbench })
     const nodes = card.render()
-    const overview = nodes.find(node => node.props?.['aria-label'] === '概览')
-    assert.equal([...walkTree(overview)].filter(node => node.props?.className === 'dsa-overview-task').length, 1)
-    const text = nodes.map(node => node.children?.join?.(' ') ?? '').join(' ')
-    assert.equal(text.includes('需要关注'), false)
-    assert.equal(text.includes('今日摘要'), false)
-    assert.equal(text.includes('按本地日期确定性统计'), false)
-    assert.equal(text.includes('待办摘要'), false)
-    assert.equal(text.includes('暂无待处理事项'), false)
+    assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
+    assert.equal(nodes.some(node => node.props?.['aria-label'] === '概览'), false)
+    assert.equal(nodes.some(node => node.props?.role === 'tab' && node.children.includes('概览')), false)
     assert.equal(calls, 0)
   } finally {
     if (originalFetch === undefined) delete globalThis.fetch
@@ -683,54 +1040,77 @@ test('today summary is deterministic and the overview makes no model request', a
   }
 })
 
-test('an empty overview keeps only a compact status and no duplicate action', async () => {
+test('the merged task view has no overview launcher or duplicate action', async () => {
   const card = await panelHarness()
   const nodes = card.render()
-  const overview = nodes.find(node => node.props?.['aria-label'] === '概览')
-  assert.ok(overview)
-  assert.equal([...walkTree(overview)].filter(node => node.props?.className === 'dsa-overview-status').length, 1)
-  assert.equal([...walkTree(overview)].filter(node => node.props?.className === 'dsa-overview-task').length, 0)
+  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
+  assert.equal(nodes.some(node => node.props?.['aria-label'] === '概览'), false)
+  assert.equal(nodes.some(node => node.props?.role === 'tab' && node.children.includes('概览')), false)
   assert.equal(buttonIn(nodes, '发起任务'), undefined)
-  assert.equal(textOf(overview).includes('今日摘要'), false)
-  assert.equal(textOf(overview).includes('暂无产物'), false)
 })
 
-test('overview shows one current task and suppresses duplicate inbox demand', async () => {
-  const at = minutes => new Date(Date.now() - minutes * 60_000).toISOString()
-  const goals = [
-    { id: 'done-new', goal: '最新完成', status: 'completed', createdAt: at(1), finishedAt: at(1), phases: [] },
-    { id: 'done-old', goal: '较早完成', status: 'completed', createdAt: at(2), finishedAt: at(2), phases: [] },
-    { id: 'active', goal: '正在执行', status: 'running', createdAt: at(30), phases: [] },
-    { id: 'decision', goal: '等待决定', status: 'needs-decision', createdAt: at(40), phases: [] },
-    { id: 'done-oldest', goal: '最久完成', status: 'completed', createdAt: at(50), finishedAt: at(50), phases: [] },
-  ]
-  const runs = [{ id: 'run-artifacts', goal: '产物任务', status: 'completed', createdAt: at(60), finishedAt: at(60),
-    artifacts: [1, 2, 3, 4].map(index => ({ name: `产物 ${index}.md`, href: `artifact-${index}.md`, at: at(index) })) }]
-  const inbox = [1, 2, 3].map(index => ({ id: `inbox-${index}`, goalId: 'decision', title: `待办 ${index}`, read: false }))
-  const card = await panelHarness({ workbench: { goals, runs, inbox } })
-  const nodes = card.render()
-  const overview = nodes.find(node => node.props?.['aria-label'] === '概览')
-  const preview = [...walkTree(overview)]
-  const text = preview.map(node => node.children?.join?.(' ') ?? '').join(' ')
-  const tasks = preview.filter(node => node.props?.className === 'dsa-overview-task')
-  assert.equal(tasks.length, 1)
-  assert.deepEqual(tasks.map(node => node.props.title), ['等待决定'])
-  assert.equal(preview.filter(node => String(node.props?.className ?? '').includes('dsa-overview-row')).length, 0)
-  assert.equal(preview.filter(node => node.props?.className === 'dsa-detail-label').length, 0)
-  assert.equal(preview.filter(node => node.props?.className === 'dsa-inbox-summary').length, 0, 'the task card already carries the decision demand')
-  assert.equal(text.includes('待办 1'), false)
-  assert.equal(text.includes('产物 4.md'), false)
-  assert.equal(text.includes('今日摘要'), false)
-  assert.equal(preview.some(node => node.type === 'button' && node.props.variant === 'primary'), false)
+test('task titles summarize long prompts instead of copying instructions', async () => {
+  const { exports } = await materialize()
+  const prompt = '这是一个 Worker 工具链继承验收。请只在 D:/Codex/dsh-superagent/release-closeout/worker-inheritance-smoke 操作：1. 实际调用文件工具读取 input.txt；2. 不得修改其它文件。'
+  assert.equal(exports.summarizeRunTitle(prompt), 'Worker 工具链继承验收')
+  assert.equal(exports.summarizeRunTitle('处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR'), '处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR')
+  assert.equal(exports.summarizeRunTitle('这是一个很长的任务名称，需要保留主题但去掉后续说明和操作步骤').length <= 33, true)
+})
 
-  const mixed = await panelHarness({ workbench: { goals, runs, inbox: [
-    { id: 'same', goalId: 'decision', title: '当前任务待办', read: false },
-    { id: 'other', goalId: 'other', title: '其它任务待办', read: false },
-  ] } })
-  const mixedOverview = mixed.render().find(node => node.props?.['aria-label'] === '概览')
-  const mixedPreview = [...walkTree(mixedOverview)]
-  assert.equal(mixedPreview.filter(node => node.props?.className === 'dsa-inbox-summary').length, 1)
-  assert.ok(textOf(mixedOverview).includes('1 项待处理'), 'unrelated pending work remains visible')
+test('task rows hide English workspace slugs but keep friendly Chinese labels', async () => {
+  const goal = { id: 'goal-slug', goal: '工具链验收', status: 'partial', ownerSessionId: 'chat-a', phases: [] }
+  const card = await panelHarness({ selectedGoalId: goal.id, workbench: {
+    goals: [goal], runs: [], inbox: [], sessionProjects: { 'chat-a': { name: 'worker-inheritance-smoke', cwd: '/work/smoke' } },
+  } })
+  const row = card.render().find(node => node.props?.className === 'dsa-rowitem dsa-task-row')
+  assert.ok(row)
+  assert.equal(textOf(row).includes('worker-inheritance-smoke'), false)
+})
+
+test('task detail merges phases, concise reasons, and inline artifacts', async () => {
+  const at = minutes => new Date(Date.now() - minutes * 60_000).toISOString()
+  const goal = {
+    id: 'goal-1', goal: '处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR',
+    status: 'partial', createdAt: at(60), phases: [
+      { id: 'p1', title: '完成学习通新作业', status: 'skipped', outcome: 'not started because w1 was blocked by a missing capability; not started because w1 was blocked by a missing capability' },
+      { id: 'p2', title: '核查 trpc/trpc 的 PR 待办', status: 'completed', runId: 'run-1' },
+      { id: 'p3', title: '改造塔防镜头并交付 Windows 试玩版', status: 'skipped', outcome: 'token budget exceeded (2062501/2000000 tokens)' },
+    ],
+  }
+  const run = { id: 'run-1', goal: '核查 trpc/trpc 的 PR 待办', status: 'completed', parentSessionId: 'chat-a',
+    artifacts: [{ name: 'Phase objective: 从现有 GitHub 会话或报告生成验收结论', href: 'report.md' }] }
+  const card = await panelHarness({ selectedGoalId: goal.id, workbench: { goals: [goal], runs: [run], inbox: [] } })
+  const nodes = card.render()
+  const detail = nodes.find(node => node.props?.className === 'dsa-task-stages')
+  assert.ok(detail)
+  const preview = [...walkTree(detail)]
+  const text = textOf(detail)
+  assert.equal(preview.filter(node => node.props?.className === 'dsa-phase-row').length, 3)
+  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-task-row')).length, 1,
+    'a phase run does not compete with its parent goal')
+  assert.ok(text.includes('缺少所需能力'))
+  assert.ok(text.includes('Token 预算已用尽'))
+  assert.equal(text.includes('not started because'), false)
+  assert.equal(text.includes('2062501/2000000'), false)
+  assert.equal(text.includes('w1'), false)
+  assert.ok(text.includes('查看产物'))
+  assert.equal(text.includes('补充阶段要求'), false)
+})
+
+test('run detail keeps internal ids and token counts out of primary copy', async () => {
+  const run = { id: 'run-1', goal: '清理运行摘要', status: 'completed', parentSessionId: 'chat-a',
+    output: 'w1 completed the work with 4000 tokens and produced a report\n下一步 p1 需要 2000 tokens 复核结果' }
+  const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [] } })
+  const nodes = card.render()
+  const detail = nodes.find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
+  assert.ok(detail)
+  const preview = [...walkTree(detail)]
+  const summary = preview.find(node => node.props?.className === 'dsa-run-section dsa-run-summary')
+  const actions = preview.find(node => node.props?.className === 'dsa-run-action-list')
+  assert.ok(summary)
+  assert.ok(actions)
+  assert.equal(/w1|p1|4000|2000/.test(textOf(summary)), false)
+  assert.equal(/w1|p1|4000|2000/.test(textOf(actions)), false)
 })
 
 test('long-goal phase runs do not duplicate the goal task card', async () => {
@@ -807,8 +1187,8 @@ test('a phase decision shows one conclusion and hides raw failure detail by defa
   const attention = nodes.find(node => node.props?.className === 'dsa-attention-card')
   assert.ok(attention, 'the decision card is present in the inbox')
   const inner = [...walkTree(attention)]
-  assert.ok(inner.some(node => (node.children ?? []).includes(decision.summary)))
-  assert.ok(inner.some(node => (node.children ?? []).includes(decision.impact)))
+  assert.ok(inner.some(node => (node.children ?? []).includes('阶段「实现结算后再来一局」自动重试已结束，仍未通过验收。')))
+  assert.ok(inner.some(node => (node.children ?? []).includes('下游阶段正在等待；已经完成的部分会保留。')))
   assert.equal(inner.some(node => node.type === 'input'), false, 'retry/skip/stop must not show a note field')
   const details = inner.find(node => node.type === 'details')
   assert.ok(details, 'technical detail is available on demand')
@@ -886,6 +1266,39 @@ test('the embedded composer uploads pasted images and dropped files in order', a
   } finally {
     if (originalReader === undefined) delete globalThis.FileReader
     else globalThis.FileReader = originalReader
+  }
+})
+
+test('a pending send stays editable and can stop waiting without losing the draft', async () => {
+  const originalFetch = globalThis.fetch
+  let signal
+  globalThis.fetch = (route, options = {}) => {
+    signal = options.signal
+    return new Promise((resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    })
+  }
+  try {
+    const card = await panelHarness()
+    let nodes = card.render()
+    nodes.find(node => node.type === 'textarea').props.onInput({ target: { value: '保留这段草稿' } })
+    nodes = card.render()
+    const pending = nodes.find(node => node.props?.['aria-label'] === '发送给超级智能体').props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    nodes = card.render()
+    assert.equal(nodes.find(node => node.type === 'textarea').props.disabled, false)
+    const stop = nodes.find(node => node.props?.['aria-label'] === '停止等待发送结果')
+    assert.ok(stop)
+    await stop.props.onClick()
+    await pending
+    assert.equal(signal.aborted, true)
+    nodes = card.render()
+    assert.equal(nodes.find(node => node.type === 'textarea').props.value, '保留这段草稿')
+    assert.equal(card.model().sending, false)
+    assert.match(card.model().toast.text, /已停止等待发送结果/)
+  } finally {
+    if (originalFetch === undefined) delete globalThis.fetch
+    else globalThis.fetch = originalFetch
   }
 })
 
@@ -1199,7 +1612,7 @@ test('the task card separates current decisions from sources and evidence, and l
   assert.ok(nodes.some(node => textOf(node).includes('兼容性 · 先查旧版')))
   assert.ok(nodes.some(node => textOf(node).includes('来源 · issues.opened')), 'an external source is shown as data')
   assert.ok(nodes.some(node => textOf(node).includes('证据 · 已完成')), 'run evidence is shown next to decisions')
-  assert.ok(nodes.some(node => (node.children ?? []).includes('已送达')), 'the receipt state is visible')
+  assert.equal(nodes.some(node => (node.children ?? []).includes('已送达')), false, 'assistant messages never show a user delivery receipt')
 })
 
 test('the task card binds and unbinds a source without calling the API by hand', async () => {
@@ -1277,7 +1690,7 @@ test('a phase receipt click opens that phase run, and an expired run falls back 
   assert.equal(expired.opened, 'task')
   assert.equal(expired.fellBack, true)
   assert.deepEqual(tasks, ['g1', 'g1'], 'an expired phase still lands on its task')
-  assert.match(notes.join(' '), /阶段 p1 的执行记录已失效/)
+  assert.match(notes.join(' '), /阶段执行记录已失效/)
 })
 
 test('todo and phase-receipt controls stay inside a narrow, 200%-zoomed panel', async () => {
@@ -1386,7 +1799,7 @@ test('the More tab keeps two common entries and discloses advanced settings', as
   more.props.onClick()
   nodes = card.render()
   assert.equal(nodes.find(node => node.props?.role === 'tab' && (node.children ?? []).includes('更多'))?.props['aria-selected'], true)
-  for (const label of ['产物库', '待办中心']) {
+  for (const label of ['产物库', '仓库知识', '待办中心']) {
     assert.ok(nodes.some(node => node.type === 'button' && node.props?.['aria-label'] === label), label)
   }
   assert.equal(nodes.some(node => node.props?.['aria-label'] === '能力与连接'), false, 'advanced entries are hidden by default')
@@ -1508,8 +1921,8 @@ test('memory search edits and forgets writable records while read-only and denie
     const editForm = nodes.find(node => node.type === 'form' && [...walkTree(node)].some(child => child.type === 'textarea'))
     assert.equal(await editForm.props.onSubmit({ preventDefault() {} }), false)
     nodes = card.render()
-    assert.ok(nodes.some(node => node.props?.role === 'alert' && (node.children ?? []).includes('memory.write forbidden')),
-      'a denied memory write remains on screen')
+    assert.ok(nodes.some(node => node.props?.role === 'alert' && (node.children ?? []).includes('没有权限完成此操作')),
+      'a denied memory write remains on screen without leaking the raw server error')
     assert.equal(card.model().more.busy['memory:editable'], undefined)
 
     denyWrite = false
@@ -1596,6 +2009,11 @@ test('capability center lists skills/mcp/grants and sends probe/restart/setEnabl
     const add = requests.filter(request => request.method === 'POST').at(-1)
     assert.deepEqual(add.body, { action: 'add', name: 'local-review', expectedSettingsRevision: 8,
       server: { transport: 'stdio', enabled: true, command: 'node', args: ['server.js', '--read-only'], env: { TOKEN: '${MCP_TOKEN}' } } })
+    nodes = card.render()
+    await nodes.find(node => node.props?.['aria-label'] === 'MCP 环境变量引用').props.onChange({ target: { value: 'TOKEN=secret' } })
+    nodes = card.render()
+    assert.equal(nodes.find(node => node.type === 'button' && (node.children ?? []).includes('添加 MCP')).props.disabled, true)
+    assert.ok(textOf(nodes).includes('请移除明文凭据'))
     nodes = card.render()
     const skillRow = rowNamed(nodes, '本地复核')
     await buttonIn(skillRow, '按需加载').props.onClick()
@@ -1744,7 +2162,8 @@ test('the global assistant editor saves every editable field through the profile
   try {
     const card = await panelHarness()
     let nodes = await openMore(card, '智能体设置')
-    assert.ok(textOf(nodes).includes('超级智能体设置'))
+    assert.ok(textOf(nodes).includes('智能体设置'))
+    assert.equal(nodes.some(node => node.type === 'h3' && node.children.includes('超级智能体设置')), false)
     assert.ok(nodes.some(node => node.type === 'details' && (node.children ?? []).some(child => child.type === 'summary' && child.children.includes('高级选项'))))
     assert.equal(textOf(nodes).includes('角色：assistant'), false)
     for (const [label, value] of [
@@ -1961,12 +2380,12 @@ test('artifact preview shares an explicit artifact id through POST /shares', asy
       previewText: '# 报告',
     })
     let nodes = card.render()
-    const share = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '分享 report.md')
-    assert.ok(share, 'artifact preview has a share button')
+    const share = [...walkTree({ props: {}, children: nodes })].find(node => node.type === 'button' && node.props?.['aria-label'] === '分享 report.md')
+    assert.ok(share, 'artifact preview has a share button inside More')
     await share.props.onClick()
     assert.equal(requests.length, 0, 'sharing a bearer token requires confirmation')
     nodes = card.render()
-    const confirm = nodes.find(node => node.type === 'button' && (node.children ?? []).includes('确认分享'))
+    const confirm = [...walkTree({ props: {}, children: nodes })].find(node => node.type === 'button' && (node.children ?? []).includes('确认分享'))
     assert.ok(confirm, 'the preview offers an explicit share confirmation')
     await confirm.props.onClick()
     assert.deepEqual(requests, [{ route: '/superagent/api/console/shares', method: 'POST',
@@ -2251,14 +2670,17 @@ test('task detail leads with a plain conclusion, actions and deliverables', asyn
     phases: [{ id: 'p1', status: 'completed' }, { id: 'p2', status: 'completed' }, { id: 'p3', status: 'completed' }],
     subtasks: Array.from({ length: 6 }, (_, index) => ({ id: `s${index}`, title: `工作线 ${index + 1}`, status: 'completed' })),
     output: '# trpc/trpc PR 待核查\n\n**优先处理 [PR #8204](https://github.com/trpc/trpc/pull/8204) 的 CI 失败。**\n\n### 需要处理的事项\n- 登录 GitHub 后重跑 CI\n- 下一步：回复评审意见\n',
-    artifacts: [{ name: '20261126T143738-d9a2.md', href: '/work/a/20261126T143738-d9a2.md' }],
+    artifacts: [{ name: '这是一个 Worker 工具链继承验收。请只在指定目录读取输入并生成报告。', href: '/work/a/report.md' }],
   }
   const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [], projects: [] } })
   const nodes = card.render()
-  const heading = nodes.filter(node => node.type === 'h2').at(-1)
+  const detailHead = nodes.find(node => node.props?.className === 'dsa-run-detail-head')
+  const heading = [...walkTree(nodes.find(node => node.props?.className === 'dsa-rail-detail-head'))].find(node => node.type === 'h2')
   assert.ok(heading)
   assert.ok(textOf(heading).includes('核查 trpc/trpc 的 PR 待办'))
   assert.equal(textOf(heading).includes('Phase objective'), false)
+  assert.equal([...walkTree(detailHead)].some(node => node.type === 'h2'), false, 'the detail body does not repeat the rail title')
+  assert.ok(textOf(nodes).includes('第 1 步 · 已完成'), 'phase status stays visible in the detail body')
   assert.ok(textOf(nodes).includes('第 2/3 阶段'))
   assert.ok(textOf(nodes).includes('结论'))
   assert.ok(textOf(nodes).includes('优先处理：') && textOf(nodes).includes('PR #8204') && textOf(nodes).includes('CI 失败'))
@@ -2270,10 +2692,18 @@ test('task detail leads with a plain conclusion, actions and deliverables', asyn
   assert.ok(textOf(nodes).includes('下一步：回复评审意见'))
   assert.ok(textOf(nodes).includes('交付物'))
   assert.ok(textOf(nodes).includes('核查 trpc/trpc 的 PR 待办报告'))
+  assert.equal(textOf(nodes).includes('这是一个 Worker 工具链继承验收'), false, 'artifact labels summarize prompt-like names')
   const technical = nodes.find(node => node.props?.className === 'dsa-run-technical')
   assert.ok(technical)
   assert.equal(technical.props.open, undefined, 'technical details start collapsed')
   assert.ok(nodes.some(node => node.type === 'button' && (node.children ?? []).includes('查看任务拆解')))
+})
+
+test('failed runs never claim completion when no report exists', async () => {
+  const card = await panelHarness({ detail: { id: 'run-failed', goal: '失败任务', status: 'failed' }, workbench: { runs: [], goals: [], inbox: [] } })
+  const text = textOf(card.render())
+  assert.ok(text.includes('任务未完成，请查看技术详情。'))
+  assert.equal(text.includes('任务已完成'), false)
 })
 
 test('task detail builds plan preview from run.subtasks and shows blockers, warnings and cost', async () => {

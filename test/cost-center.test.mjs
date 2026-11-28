@@ -235,6 +235,27 @@ test('settled consumption remains budgeted even before the run or ledger is writ
   assert.equal((await center.check({ currency: 'CNY', amountMicros: 41 })).status, 'insufficient-budget')
 })
 
+test('checkAll allows no-budget installations and blocks any configured currency over budget', async t => {
+  const { center: unrestricted } = await centerIn(t, {})
+  const unknown = pricedRun('unknown', 'mystery/model', 100)
+  assert.deepEqual(await unrestricted.checkAll({ runs: [unknown] }), {
+    ok: true, status: 'no-budget', reason: 'no currency budgets configured', checks: [],
+  })
+
+  const { center } = await centerIn(t, { CNY: 100, USD: 100 })
+  await center.reserve({ reservationId: 'hold', currency: 'CNY', amountMicros: 80 })
+  assert.equal((await center.checkAll()).ok, true)
+  const over = await center.checkAll({ runs: [pricedRun('over', 'local/small', 100_000)] })
+  assert.equal(over.ok, false)
+  assert.equal(over.status, 'over-budget')
+  assert.equal(over.checks.find(check => check.currency === 'CNY').spentMicros, 15_000)
+  assert.equal(over.checks.find(check => check.currency === 'CNY').reservedMicros, 80)
+
+  const blocked = await center.checkAll({ runs: [unknown] })
+  assert.equal(blocked.status, 'unpriced')
+  assert.equal(blocked.ok, false)
+})
+
 test('invalid money inputs are rejected rather than truncated or rounded', async t => {
   const { center } = await centerIn(t)
   assert.throws(() => center.reserve({ reservationId: 'bad', currency: 'CNY', amountMicros: 1.5 }), /safe integer/)

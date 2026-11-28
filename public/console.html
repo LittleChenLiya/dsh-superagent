@@ -868,8 +868,11 @@
 
   @media (max-width: 720px) {
     .stage { padding: 0 10px 10px; }
-    .topbar { padding: 0 12px; gap: 10px; }
-    .topbar-actions .conn { display: none; }
+    .topbar { padding: 0 12px; gap: 10px; flex-wrap: wrap; height: auto; min-height: 52px; padding-block: 8px; }
+    .topbar, .topbar-actions { min-width: 0; max-width: 100%; }
+    .topbar-mid { flex-basis: 100%; order: 3; }
+    .topbar-actions { margin-left: auto; flex-wrap: wrap; gap: 6px; }
+    .topbar-actions .btn { padding-inline: 8px; }
     .brand { min-width: 0; }
     .brand div span { display: none; }
     .hint { display: none; }
@@ -2514,12 +2517,12 @@
     const url = artifactUrl(item)
     if (isUrl) {
       dialogReportEl.append(previewFrame(url))
-      reportDialogEl.showModal()
+      showReportDialog()
       return
     }
     if (ext === 'html' || ext === 'htm') {
       dialogReportEl.append(previewFrame(url))
-      reportDialogEl.showModal()
+      showReportDialog()
       return
     }
     if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
@@ -2527,17 +2530,22 @@
       image.src = url
       image.alt = name
       dialogReportEl.append(image)
-      reportDialogEl.showModal()
+      showReportDialog()
       return
     }
     if (ext === 'pdf') {
       dialogReportEl.append(previewFrame(url))
-      reportDialogEl.showModal()
+      showReportDialog()
+      return
+    }
+    if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'zip', '7z', 'rar', 'exe', 'dll', 'bin'].includes(ext)) {
+      dialogReportEl.append(el('p', '', '此文件类型不支持在线预览，请下载后使用对应应用打开。'));
+      showReportDialog()
       return
     }
     const loading = el('p', '', '正在读取…')
     dialogReportEl.append(loading)
-    reportDialogEl.showModal()
+    showReportDialog()
     let text = ''
     try {
       const response = await fetch(url)
@@ -2694,7 +2702,8 @@
     }
     for (const session of STATE.sessions) {
       const current = session.sessionId === STATE.sessionId
-      const item = el('div', `hist-item${current ? ' current' : ''}`)
+      const item = el('button', `hist-item${current ? ' current' : ''}`)
+      item.type = 'button'
       const top = el('div', 'hist-top')
       const when = session.updatedAt ? timeLabel(new Date(session.updatedAt).toISOString()) : '时间未知'
       top.append(el('span', '', when))
@@ -3165,7 +3174,7 @@
         dialogReportEl.textContent = ''
         dialogReportEl.append(el('p', '', '（这条任务线还没有报告）'))
       }
-      reportDialogEl.showModal()
+      showReportDialog()
     } catch (error) {
       pushToast(`读取报告失败：${messageOf(error)}`, 'err')
     }
@@ -4317,12 +4326,19 @@
 
   // ---------- drawers ----------
 
+  let drawerReturnFocus = null;
+  const drawerFocusables = target => [...target.querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
   function drawerOpen(which) {
     const target = which === 'history' ? historyDrawerEl : advancedDrawerEl
+    if (historyDrawerEl.hidden && advancedDrawerEl.hidden) drawerReturnFocus = document.activeElement;
     historyDrawerEl.hidden = target !== historyDrawerEl
     advancedDrawerEl.hidden = target !== advancedDrawerEl
     scrimEl.hidden = false
     target.hidden = false
+    document.querySelector('.shell').inert = true;
+    target.setAttribute('role', 'dialog');
+    target.setAttribute('aria-modal', 'true');
+    target.querySelector('.drawer-close')?.focus();
     if (which === 'history') {
       renderHistory()
       loadSessions()
@@ -4331,9 +4347,12 @@
   }
 
   function drawerClose() {
+    if (historyDrawerEl.hidden && advancedDrawerEl.hidden) return;
     historyDrawerEl.hidden = true
     advancedDrawerEl.hidden = true
     scrimEl.hidden = true
+    document.querySelector('.shell').inert = false;
+    if (drawerReturnFocus?.isConnected) drawerReturnFocus.focus();
   }
 
   // ---------- wiring ----------
@@ -4436,9 +4455,17 @@
   }
   scrimEl.addEventListener('click', drawerClose)
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return
     if (wizardDialogEl.open) return
-    drawerClose()
+    if (!historyDrawerEl.hidden || !advancedDrawerEl.hidden) {
+      const target = historyDrawerEl.hidden ? advancedDrawerEl : historyDrawerEl;
+      if (event.key === 'Tab') {
+        const items = drawerFocusables(target);
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    }
+    if (event.key === 'Escape') drawerClose()
   })
   $('wizardOpen').addEventListener('click', () => wizardOpen(1))
   $('envWizard').addEventListener('click', () => wizardOpen(1))
@@ -4447,6 +4474,14 @@
     if (event.target === wizardDialogEl) wizardClose()
   })
   wizardDialogEl.addEventListener('close', () => { WIZ.open = false })
+  let reportReturnFocus = null;
+  function showReportDialog() {
+    if (!reportDialogEl.open) reportReturnFocus = document.activeElement;
+    reportDialogEl.showModal();
+  }
+  reportDialogEl.addEventListener('close', () => {
+    if (reportReturnFocus?.isConnected) reportReturnFocus.focus();
+  });
   $('dialogClose').addEventListener('click', () => reportDialogEl.close())
   reportDialogEl.addEventListener('click', event => {
     if (event.target === reportDialogEl) reportDialogEl.close()

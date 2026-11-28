@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { acquireFileLock } from '../lib/lock.js'
 import { createLongGoalManager, formatStatus, parsePhasePlan } from '../lib/long-goal.js'
 
 function fakeOrchestrator() {
@@ -112,13 +113,138 @@ async function manager(root, orchestrator, overrides = {}) {
   })
 }
 
+async function linkedQuestionFixture(label) {
+  const root = await tempRoot(label)
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  const goal = await goals.create({
+    goal: 'two sessions share one decision', parentSessionId: agent.id,
+    maxParallelPhases: 2, phases: [phase('p1'), phase('p2', { dependsOn: ['p1'] })],
+  })
+  await goals.tick()
+  let state = await goals.status(goal.id)
+  const firstRun = orchestrator.runs.get(state.goal.phases[0].currentRunId)
+  const secondRun = await orchestrator.start({
+    goal: 'linked summary session', parentSessionId: agent.id, parent: agent, mode: 'planned',
+    goalMode: { acceptance: ['summary ready'], maxRounds: 3 },
+  })
+  state.goal.phases[1].status = 'running'
+  state.goal.phases[1].attempts = 1
+  state.goal.phases[1].runIds = [secondRun.id]
+  state.goal.phases[1].currentRunId = secondRun.id
+  await goals.store.write(state.goal)
+  for (const run of [firstRun, secondRun]) {
+    run.attention.items.push({ id: 'q1', source: 'worker', question: 'Which launch date?', key: 'launch-date' })
+    run.status = 'completed'
+    run.goalMode.achieved = false
+  }
+  await goals.tick()
+  await goals.tick()
+  state = await goals.status(goal.id)
+  return { root, orchestrator, goals, goal, firstRun, secondRun, decision: state.goal.decisions[0] }
+}
+
+test('mount recovery shares the goal lock and preserves a parallel answer', async () => {
+  const root = await tempRoot('mount-lock')
+  const orchestrator = fakeOrchestrator()
+  const first = await manager(root, orchestrator)
+  const input = { goal: 'recover safely', parentSessionId: agent.id, routerRequestId: 'router-recover-1',
+    phases: [phase('p1')] }
+  const created = await first.create(input)
+  const goalFile = path.join(root, 'goals', `${created.id}.json`)
+  const withDecision = JSON.parse(await fsp.readFile(goalFile, 'utf8'))
+  withDecision.decisions.push({ id: 'd1', kind: 'human', key: null, phaseId: 'p1', question: 'Continue?',
+    options: ['continue', 'stop'], answer: null })
+  await fsp.writeFile(goalFile, JSON.stringify(withDecision))
+  await first.answer(created.id, 'd1', 'continue')
+  const answered = await first.get(created.id)
+  assert.equal(answered.decisions[0].answer, 'continue')
+  first.close()
+
+  const lockFile = path.join(root, 'goals', `${created.id}.lock`)
+  const release = await acquireFileLock(lockFile)
+  const second = await manager(root, orchestrator)
+  let settled = false
+  const recovery = second.create(input).then(value => { settled = true; return value })
+  try {
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(settled, false, 'recovery must wait for the same cross-process goal claim')
+  } finally {
+    await release()
+  }
+  const recovered = await recovery
+  assert.equal(recovered.decisions[0].answer, 'continue', 'recovery must reload, not overwrite, the answered goal')
+  second.close()
+})
+
+test('mount init waits for the goal lock before recovering an interrupted phase', async () => {
+  const root = await tempRoot('mount-init-lock')
+  const orchestrator = fakeOrchestrator()
+  const first = await manager(root, orchestrator)
+  const goal = await first.create({ goal: 'recover phase', parentSessionId: agent.id, phases: [phase('p1')] })
+  await first.tick()
+  const started = await first.status(goal.id)
+  const runId = started.goal.phases[0].currentRunId
+  orchestrator.runs.get(runId).status = 'interrupted'
+  first.close()
+
+  const release = await acquireFileLock(path.join(root, 'goals', `${goal.id}.lock`))
+  const second = await manager(root, orchestrator)
+  let settled = false
+  const recovery = second.init().then(value => { settled = true; return value })
+  try {
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(settled, false, 'init must not mutate a goal while another process owns its claim')
+  } finally {
+    await release()
+  }
+  await recovery
+  const recovered = await second.status(goal.id)
+  assert.equal(recovered.goal.phases[0].status, 'ready')
+  assert.equal(recovered.goal.phases[0].resumeRunId, runId)
+  second.close()
+})
+
 test('parses a fenced phase plan and rejects nonsense', () => {
   const ok = parsePhasePlan('```json\n{"phases":[{"id":"p1","objective":"x"}]}\n```')
   assert.equal(ok.phases.length, 1)
   assert.equal(ok.error, null)
   assert.equal(parsePhasePlan('I cannot help').phases, null)
-  assert.match(parsePhasePlan('{"phases":[]}').error, /empty/)
-  assert.match(parsePhasePlan('{"phases":"nope"}').error, /no "phases" array/)
+  assert.match(parsePhasePlan('{"phases":[]}').error, /空/)
+  assert.match(parsePhasePlan('{"phases":"nope"}').error, /没有 "phases" 数组/)
+})
+
+test('阶段规划与阶段执行提示词为中文，并保留用户原文和 JSON 字段名', async () => {
+  const root = await tempRoot('chinese-prompts')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goalText = '请保留 LONG_GOAL_原文 Alpha Beta，并输出报告。'
+    const created = await goals.create({ goal: goalText, parentSessionId: agent.id })
+    await goals.tick()
+    const decompose = orchestrator.calls.start.at(-1)
+    assert.match(decompose.goal, /你是长期自主目标的阶段规划模型/)
+    assert.match(decompose.goal, /请使用中文回复/)
+    assert.ok(decompose.goal.includes(goalText))
+    assert.match(decompose.goal, /"phases":\[\{"id":"p1"/)
+    assert.doesNotMatch(decompose.goal, /You are the phase planner|Return ONLY|Phase objective|Previous reply/)
+
+    const decomposeState = await goals.status(created.id)
+    const decomposeRun = orchestrator.runs.get(decomposeState.goal.decomposeRunId)
+    orchestrator.complete(decomposeRun, JSON.stringify({
+      phases: [{ id: 'p1', title: '报告阶段', objective: '输出 REPORT_OBJECTIVE 原文', acceptance: ['报告存在'] }],
+    }))
+    await goals.tick()
+    await goals.tick()
+    const phasePrompt = orchestrator.calls.start.at(-1).goal
+    assert.match(phasePrompt, /本次运行是第 1\/1 阶段：报告阶段/)
+    assert.match(phasePrompt, /请使用中文回复/)
+    assert.ok(phasePrompt.includes('输出 REPORT_OBJECTIVE 原文'))
+    assert.doesNotMatch(phasePrompt, /Long-term goal:|This run is phase|Phase objective:|Work only on this phase/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
 })
 
 test('a console phase receives its objective without sibling deliverables', async () => {
@@ -332,7 +458,7 @@ test('a conversation-routed natural-language multi-task plan may exceed eight ph
 
   await goals.tick()
   const decompose = orchestrator.runs.get('r-1')
-  assert.match(decompose.goal, /up to 256 phases/)
+  assert.match(decompose.goal, /最多 256 个阶段/)
   decompose.report = JSON.stringify({
     phases: Array.from({ length: 10 }, (_, index) => ({
       id: `p${index + 1}`, title: `File ${index + 1}`, objective: `Review file ${index + 1}`,
@@ -423,7 +549,7 @@ test('a restarted host resumes the interrupted phase, not the finished one', asy
   // A resume is not a new attempt and does not start phase 1 again.
   assert.equal(state.goal.phases[1].attempts, p2Attempts)
   assert.equal(state.goal.phases[1].runIds.length, p2Attempts)
-  assert.equal(orchestrator.calls.start.filter(args => /phase 1 of 2/.test(args.goal)).length, 1)
+  assert.equal(orchestrator.calls.start.filter(args => /第 1\/2 阶段/.test(args.goal)).length, 1)
 })
 
 test('a resume that fails after a host restart starts a new attempt instead of asking', async () => {
@@ -452,7 +578,7 @@ test('a resume that fails after a host restart starts a new attempt instead of a
   assert.equal(state.goal.phases[0].status, 'running')
   assert.equal(state.goal.phases[0].attempts, 2)
   assert.equal(state.goal.phases[0].resumeRunId, null)
-  assert.match(orchestrator.calls.start.at(-1).goal, /could not be resumed/)
+  assert.match(orchestrator.calls.start.at(-1).goal, /上一次尝试在宿主重启时中断，且无法恢复/)
 })
 
 test('retries a failed phase with a new run, then skips it alone after the last attempt', async () => {
@@ -474,7 +600,7 @@ test('retries a failed phase with a new run, then skips it alone after the last 
   // The retry starts in the same tick: a ready phase is dispatched right away.
   assert.equal(state.goal.phases[0].status, 'running')
   assert.equal(state.goal.phases[0].attempts, 2)
-  assert.match(orchestrator.calls.start.at(-1).goal, /Still failing/)
+  assert.match(orchestrator.calls.start.at(-1).goal, /仍未通过/)
 
   const secondRun = orchestrator.runs.get(state.goal.phases[0].currentRunId)
   orchestrator.fail(secondRun, { failed: [{ id: 'a1', text: 'p1 is done', why: 'file missing' }] })
@@ -494,7 +620,7 @@ test('retries a failed phase with a new run, then skips it alone after the last 
   await goals.tick()
   state = await goals.status(goal.id)
   assert.equal(state.goal.phases[0].status, 'running')
-  assert.match(orchestrator.calls.start.at(-1).goal, /reopened on request/)
+  assert.match(orchestrator.calls.start.at(-1).goal, /该阶段在被跳过后按要求重新打开/)
 })
 
 test('a negative worker claim does not complete a phase whose machine check passed', async () => {
@@ -584,7 +710,7 @@ test('a success claim does not complete a phase whose machine check failed', asy
   // The machine failure wins: the phase retries with a new team.
   assert.equal(state.goal.phases[0].status, 'running')
   assert.equal(orchestrator.calls.start.length, 2)
-  assert.match(orchestrator.calls.start.at(-1).goal, /Still failing/)
+  assert.match(orchestrator.calls.start.at(-1).goal, /仍未通过/)
   assert.equal(state.goal.phases[0].lastOutcome.conflict, 'machine-failed')
 })
 
@@ -609,7 +735,53 @@ test('a whole-goal budget stops dispatch before the next phase starts', async ()
   assert.equal(state.goal.status, 'budget-stopped')
   assert.equal(state.goal.phases[1].status, 'pending')
   assert.equal(orchestrator.calls.start.length, 1)
-  assert.match(state.goal.stoppedReason.detail, /model-call budget/)
+  assert.match(state.goal.stoppedReason.detail, /模型调用预算/)
+})
+
+test('planning receives the remaining goal budget narrowed by the phase budget', async t => {
+  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  const root = await tempRoot('planning-budget')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator, {
+    config: { phaseBudget: { maxModelCalls: 5, maxTokens: 5000 } },
+  })
+  try {
+    await goals.create({
+      goal: 'plan within the remaining allowance',
+      parentSessionId: agent.id,
+      budget: { maxModelCalls: 2, maxTokens: 2000 },
+    })
+    await goals.tick()
+
+    const planning = orchestrator.calls.start[0]
+    assert.equal(planning.overrides.maxModelCalls, 2)
+    assert.equal(planning.overrides.maxTokens, 2000)
+  } finally {
+    goals.close()
+  }
+})
+
+test('an exhausted planning budget stops before a repair planner starts', async t => {
+  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  const root = await tempRoot('planning-budget-exhausted')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: 'one planning call only', parentSessionId: agent.id, budget: { maxModelCalls: 1 },
+    })
+    await goals.tick()
+    const planning = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(planning.goal.decomposeRunId), 'not a phase plan')
+    await goals.tick()
+
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'budget-stopped')
+    assert.match(state.goal.stoppedReason.detail, /模型调用预算/)
+    assert.equal(orchestrator.calls.start.length, 1, 'a repair planner must not widen the exhausted budget')
+  } finally {
+    goals.close()
+  }
 })
 
 test('parallel phases share an atomic budget reservation across ticks and restarts', async t => {
@@ -649,7 +821,7 @@ test('parallel phases share an atomic budget reservation across ticks and restar
   assert.equal(state.goal.status, 'budget-stopped')
   assert.equal(state.goal.phases[1].status, 'pending')
   assert.equal(orchestrator.calls.start.length, 1)
-  assert.match(state.goal.stoppedReason.detail, /model-call budget/)
+  assert.match(state.goal.stoppedReason.detail, /模型调用预算/)
   await goals.close()
 })
 
@@ -699,7 +871,7 @@ test('a worker question is answered through the run attention path', async () =>
   const decision = state.goal.decisions.at(-1)
   assert.equal(decision.kind, 'worker-question')
   assert.deepEqual(decision.options, ['answer', 'stop'])
-  assert.match(formatStatus(state.goal, state.runs), /Needs your decision/)
+  assert.match(formatStatus(state.goal, state.runs), /需要你决定/)
 
   await goals.answer(goal.id, decision.id, 'answer', { note: 'docs/report.md', parent: agent })
   state = await goals.status(goal.id)
@@ -708,6 +880,114 @@ test('a worker question is answered through the run attention path', async () =>
   assert.deepEqual(orchestrator.calls.answer, [
     { runId: run.id, attentionId: 'q1', text: 'docs/report.md' },
   ])
+})
+
+test('a failed linked answer is persisted and a repeated answer is idempotent', async () => {
+  const fixture = await linkedQuestionFixture('linked-answer-retry')
+  const { root, orchestrator, goals, goal, firstRun, secondRun, decision } = fixture
+  const answer = orchestrator.answer.bind(orchestrator)
+  let failLinked = true
+  orchestrator.answer = async (...args) => {
+    if (args[0] === secondRun.id && failLinked) throw new Error('linked answer unavailable')
+    return answer(...args)
+  }
+  try {
+    await assert.rejects(
+      goals.answer(goal.id, decision.id, 'answer', { note: 'Saturday', parent: agent }),
+      /linked answer unavailable/,
+    )
+    let state = await goals.status(goal.id)
+    assert.equal(state.goal.decisions[0].answer, 'answer', 'the successful primary answer must survive a linked failure')
+    assert.equal(state.goal.phases[0].status, 'running')
+    assert.equal(state.goal.phases[1].status, 'needs-decision')
+    assert.equal(firstRun.attention.items[0].answer, 'Saturday')
+    assert.equal(secondRun.attention.items[0].answer, undefined)
+
+    failLinked = false
+    await goals.answer(goal.id, decision.id, 'answer', { note: 'Saturday', parent: agent })
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'running')
+    assert.deepEqual(state.goal.phases.map(item => item.status), ['running', 'running'])
+    assert.equal(secondRun.attention.items[0].answer, 'Saturday')
+    assert.equal(orchestrator.calls.answer.filter(call => call.runId === firstRun.id).length, 1)
+    assert.equal(orchestrator.calls.answer.filter(call => call.runId === secondRun.id).length, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a tick delivers a linked answer left pending by a partial failure', async () => {
+  const fixture = await linkedQuestionFixture('linked-answer-tick')
+  const { root, orchestrator, goals, goal, secondRun, decision } = fixture
+  const answer = orchestrator.answer.bind(orchestrator)
+  let failLinked = true
+  orchestrator.answer = async (...args) => {
+    if (args[0] === secondRun.id && failLinked) throw new Error('linked answer unavailable')
+    return answer(...args)
+  }
+  try {
+    await assert.rejects(
+      goals.answer(goal.id, decision.id, 'answer', { note: 'Saturday', parent: agent }),
+      /linked answer unavailable/,
+    )
+    failLinked = false
+    await goals.tick()
+
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.decisions[0].answer, 'answer')
+    assert.deepEqual(state.goal.phases.map(item => item.status), ['running', 'running'])
+    assert.equal(secondRun.attention.items[0].answer, 'Saturday')
+    assert.equal(orchestrator.calls.answer.filter(call => call.runId === secondRun.id).length, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a tick recovers a durable worker answer when the goal write failed', async () => {
+  const root = await tempRoot('answer-write-recovery')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'recover the answer', parentSessionId: agent.id, phases: [phase('p1')] })
+    await goals.tick()
+    let state = await goals.status(goal.id)
+    const run = orchestrator.runs.get(state.goal.phases[0].currentRunId)
+    run.attention.items.push({ id: 'q1', source: 'worker', question: 'Which directory?' })
+    run.status = 'completed'
+    run.goalMode.achieved = false
+    await goals.tick()
+    state = await goals.status(goal.id)
+    const decision = state.goal.decisions[0]
+
+    const write = goals.store.write.bind(goals.store)
+    let failWrite = true
+    goals.store.write = async value => {
+      if (failWrite) {
+        failWrite = false
+        throw new Error('goal disk unavailable')
+      }
+      return write(value)
+    }
+    await assert.rejects(
+      goals.answer(goal.id, decision.id, 'answer', { note: 'docs/report.md', parent: agent }),
+      /goal disk unavailable/,
+    )
+    const onDisk = JSON.parse(await fsp.readFile(path.join(root, 'goals', `${goal.id}.json`), 'utf8'))
+    assert.equal(onDisk.decisions[0].answer, null)
+    assert.equal(run.attention.items[0].answer, 'docs/report.md')
+
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.decisions[0].answer, 'answer')
+    assert.equal(state.goal.decisions[0].answerText, 'docs/report.md')
+    assert.equal(state.goal.phases[0].status, 'running')
+    assert.equal(orchestrator.calls.answer.length, 1, 'recovery must not answer the same bound question twice')
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
 })
 
 test('a worker question can resolve its owner from answer options when parent is omitted', async () => {
@@ -911,7 +1191,7 @@ test('skips a phase nothing depends on after its attempts run out, and the goal 
   assert.equal(skipped.skippedBy, 'exhausted')
   assert.match(skipped.skipReason, /已用尽 2 次尝试/)
   const text = formatStatus(state.goal, state.runs)
-  assert.match(text, /Skipped after its attempts ran out/)
+  assert.match(text, /尝试次数用尽后跳过/)
   assert.match(text, /p1「Title p1」— 已用尽 2 次尝试/)
   assert.match(text, new RegExp(`action=retry_phase goal_id=${goal.id} phase_id=p1`))
 })
@@ -975,6 +1255,100 @@ test('retry_phase revives a skipped phase and the phases skipped with it', async
   assert.equal(state.goal.decisions.length, 1)
 })
 
+test('a migrated phase retries under its own session instead of the aggregate owner', async () => {
+  const root = await tempRoot('phase-session-retry')
+  const orchestrator = fakeOrchestrator()
+  const phaseAgent = { id: 'session-phase-2' }
+  const goals = await manager(root, orchestrator, {
+    resolvePhaseOwner: async () => phaseAgent,
+  })
+  const goal = await goals.create({
+    goal: 'legacy batch with per-phase sessions',
+    parentSessionId: agent.id,
+    batch: true,
+    maxAttemptsPerPhase: 1,
+    phases: [phase('p1'), phase('p2')],
+  })
+  const saved = await goals.store.read(goal.id)
+  saved.phaseSessionIds = { p1: agent.id, p2: phaseAgent.id }
+  saved.phases[0].status = 'completed'
+  saved.phases[1].status = 'skipped'
+  saved.status = 'partial'
+  await goals.store.write(saved)
+
+  await goals.retryPhase(goal.id, 'p2')
+  await goals.tick()
+
+  const started = orchestrator.calls.start.at(-1)
+  assert.equal(started.parentSessionId, phaseAgent.id)
+  assert.equal(started.parent, phaseAgent)
+})
+
+test('an unresolvable phase session is replaced by the goal owner before dispatch', async t => {
+  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  const root = await tempRoot('phase-owner-fallback')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator, { resolvePhaseOwner: async () => null })
+  try {
+    const goal = await goals.create({ goal: 'recover a dead phase session', parentSessionId: agent.id, phases: [phase('p1')] })
+    const saved = await goals.store.read(goal.id)
+    saved.phaseSessionIds = { p1: 'dead-phase-session' }
+    saved.phases[0].status = 'ready'
+    await goals.store.write(saved)
+
+    const start = orchestrator.start.bind(orchestrator)
+    let sessionAtDispatch = null
+    orchestrator.start = async args => {
+      sessionAtDispatch = (await goals.store.read(goal.id)).phaseSessionIds?.p1
+      return start(args)
+    }
+    await goals.tick()
+
+    const started = orchestrator.calls.start.at(-1)
+    assert.ok(started, 'the phase must dispatch under a live replacement owner')
+    assert.equal(started.parentSessionId, agent.id)
+    assert.equal(started.parent, agent)
+    assert.equal(sessionAtDispatch, agent.id, 'the replacement mapping must be durable before dispatch')
+    assert.equal((await goals.get(goal.id)).phaseSessionIds.p1, agent.id)
+  } finally {
+    goals.close()
+  }
+})
+
+test('a resolved replacement phase session is persisted before dispatch uses its id', async t => {
+  t.after(() => fsp.rm(root, { recursive: true, force: true }))
+  const root = await tempRoot('phase-owner-replacement')
+  const orchestrator = fakeOrchestrator()
+  const replacement = { id: 'replacement-session' }
+  const goals = await manager(root, orchestrator, {
+    resolvePhaseOwner: async () => ({ agent: replacement, sessionId: replacement.id }),
+  })
+  try {
+    const goal = await goals.create({ goal: 'use the recovered session', parentSessionId: agent.id, phases: [phase('p1')] })
+    const saved = await goals.store.read(goal.id)
+    saved.phaseSessionIds = { p1: 'old-phase-session' }
+    saved.phases[0].status = 'ready'
+    await goals.store.write(saved)
+
+    const start = orchestrator.start.bind(orchestrator)
+    let sessionAtDispatch = null
+    orchestrator.start = async args => {
+      sessionAtDispatch = (await goals.store.read(goal.id)).phaseSessionIds?.p1
+      return start(args)
+    }
+    await goals.tick()
+
+    const started = orchestrator.calls.start.at(-1)
+    assert.ok(started)
+    assert.equal(started.parentSessionId, replacement.id)
+    assert.equal(started.parent, replacement)
+    assert.equal(sessionAtDispatch, replacement.id)
+    assert.equal((await goals.get(goal.id)).phaseSessionIds.p1, replacement.id)
+  } finally {
+    goals.close()
+  }
+})
+
 test('auto-decomposes a natural-language goal, then starts the first phase', async () => {
   const root = await tempRoot('decompose')
   const orchestrator = fakeOrchestrator()
@@ -999,7 +1373,66 @@ test('auto-decomposes a natural-language goal, then starts the first phase', asy
   await goals.tick()
   state = await goals.status(goal.id)
   assert.equal(state.goal.phases[0].status, 'running')
-  assert.match(orchestrator.calls.start.at(-1).goal, /phase 1 of 2/)
+  assert.match(orchestrator.calls.start.at(-1).goal, /第 1\/2 阶段/)
+})
+
+test('auto-decomposed independent phases receive their session mapping before dispatch', async () => {
+  const root = await tempRoot('decompose-sessions')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator, {
+    preparePhaseSessions: async goal => goal.phases.length > 1
+      ? { p1: agent.id, p2: 'session-phase-2' } : null,
+  })
+  const goal = await goals.create({ goal: 'do two independent things', parentSessionId: agent.id })
+  await goals.tick()
+  let state = await goals.status(goal.id)
+  orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId),
+    '```json\n{"phases":[{"id":"p1","title":"one","objective":"first","acceptance":["one done"]},'
+    + '{"id":"p2","title":"two","objective":"second","acceptance":["two done"]}]}\n```')
+
+  await goals.tick()
+  state = await goals.status(goal.id)
+  assert.deepEqual(state.goal.phaseSessionIds, { p1: agent.id, p2: 'session-phase-2' })
+})
+
+test('a phase-session preparation failure is persisted instead of replaying decomposition', async () => {
+  const root = await tempRoot('decompose-session-failure')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator, {
+    preparePhaseSessions: async () => { throw new Error('session create failed') },
+  })
+  const goal = await goals.create({ goal: 'two things', parentSessionId: agent.id })
+  await goals.tick()
+  let state = await goals.status(goal.id)
+  orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId),
+    '```json\n{"phases":[{"id":"p1","title":"one","objective":"first","acceptance":["one done"]},'
+    + '{"id":"p2","title":"two","objective":"second","acceptance":["two done"]}]}\n```')
+
+  await goals.tick()
+  state = await goals.status(goal.id)
+  assert.equal(state.goal.status, 'failed')
+  assert.equal(state.goal.stoppedReason.reason, 'phase-session-prepare-failed')
+  assert.equal(state.goal.decomposeRunId, null)
+  const attempts = state.goal.decomposeAttempts
+  await goals.tick()
+  state = await goals.status(goal.id)
+  assert.equal(state.goal.decomposeAttempts, attempts)
+})
+
+test('an explicit phase goal is persisted before session preparation can fail', async () => {
+  const root = await tempRoot('explicit-session-failure')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator, {
+    preparePhaseSessions: async () => { throw new Error('session create failed') },
+  })
+  const goal = await goals.create({
+    goal: 'two explicit phases',
+    parentSessionId: agent.id,
+    phases: [phase('p1'), phase('p2')],
+  })
+  const state = await goals.status(goal.id)
+  assert.equal(state.goal.status, 'paused')
+  assert.match(state.goal.pausedReason, /phase-session-prepare-failed/)
 })
 
 test('an unusable phase plan fails after one repair instead of looping', async () => {
@@ -1136,7 +1569,7 @@ test('the planner is told what the conversation already answered, so it is not p
     const planning = orchestrator.calls.start[0]
     assert.ok(planning, 'planning must start')
     assert.match(planning.goal, /清蒸鲈鱼/, 'the delivered answer must reach the planner')
-    assert.match(planning.goal, /Already answered directly/)
+    assert.match(planning.goal, /规划前已在对话中直接回答/)
     // The planner drops the dinner phase only because it was told the dinner
     // answer already reached the conversation.
     const plan = planning.goal.includes('清蒸鲈鱼')

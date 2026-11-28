@@ -341,8 +341,28 @@ test('workbench asks before discarding dirty text and cancellation performs no r
 
 test('workbench narrow layout keeps editor actions inside the viewport', async () => {
   const { html } = await pageScript('workbench.html')
-  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 132px minmax\(0, 1fr\)/)
+  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 112px minmax\(0, 1fr\)/)
+  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?\.sidebar \{ overflow-x: hidden/)
   assert.match(html, /@media \(max-width: 600px\)[\s\S]*?\.editor-actions \{ flex-wrap: wrap/)
+})
+
+test('artifact loading disables stale clickable results', async () => {
+  const source = await fsp.readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(source, /disabled: model\.artifactsLoading/)
+  assert.doesNotMatch(source, /artifacts: \[\], artifactsLoading: true/)
+})
+
+test('console and board expose accessible drawers, dialogs and safe previews', async () => {
+  const consolePage = await pageScript('console.html')
+  assert.match(consolePage.html, /const item = el\('button', `hist-item/)
+  assert.match(consolePage.script, /drawerFocusables/)
+  assert.match(consolePage.script, /reportDialogEl\.addEventListener\('close'/)
+  assert.match(consolePage.script, /ext === 'pdf'[\s\S]*?previewFrame\(url\)/)
+  assert.match(consolePage.script, /此文件类型不支持在线预览/)
+  const boardPage = await pageScript('board.html')
+  assert.match(boardPage.script, /function modalFocusables/)
+  assert.match(boardPage.script, /\$\('shell'\)\.inert = true/)
+  assert.match(boardPage.script, /modalReturnFocus\?\.isConnected/)
 })
 
 test('board hides the token gate after a successful connection', async () => {

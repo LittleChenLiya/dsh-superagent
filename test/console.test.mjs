@@ -450,17 +450,17 @@ async function realOrchestrator(state, { attention = false } = {}) {
   const spawnChild = async spec => {
     const childId = `child-${++seq}`
     let result
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       result = Promise.resolve(completed(JSON.stringify({
         subtasks: [{ title: 'A', prompt: 'do A' }],
       })))
-    } else if (spec.label === 'superagent-1' && attention) {
+    } else if (spec.label === '超级智能体-执行-1' && attention) {
       result = Promise.resolve(completed(
         'Everything I could do is done.\n\n'
         + '```attention\n{"question":"Which region?","options":["eu","us"],"reason":"the reports disagree"}\n```',
       ))
     } else {
-      result = Promise.resolve(completed(spec.label === 'superagent-aggregate' ? 'final report' : 'worker result'))
+      result = Promise.resolve(completed(spec.label === '超级智能体-汇总' ? 'final report' : 'worker result'))
     }
     return { childId, result, dispose: async () => {} }
   }

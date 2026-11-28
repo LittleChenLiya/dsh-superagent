@@ -83,7 +83,7 @@
     grid-template-columns: 248px minmax(0, 1fr) 320px;
     height: calc(100% - 48px);
   }
-  .sidebar, .editor-pane, .side-pane { min-height: 0; min-width: 0; }
+  .sidebar, .editor-pane, .side-pane { min-height: 0; min-width: 0; max-width: 100%; }
   .sidebar {
     display: flex; flex-direction: column;
     background: var(--panel);
@@ -261,7 +261,10 @@
     .topbar { gap: 8px; padding: 0 10px; }
     .brand .sep, .brand .muted, .root { display: none; }
     .status { margin-left: auto; }
-    .layout { grid-template-columns: 132px minmax(0, 1fr); }
+    .layout { grid-template-columns: 112px minmax(0, 1fr); }
+    .sidebar { overflow-x: hidden; }
+    .sidebar .row { padding-inline: 4px; gap: 2px; }
+    .sidebar .row .name { min-width: 0; }
     .sidebar .pane-head { padding-inline: 8px; }
     .editor-head { padding-inline: 10px; gap: 6px; }
     .badges { gap: 4px; }

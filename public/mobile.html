@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VybXDcRqATDxwIjzqKl1VcyC+zJbHALrEcmMWGW6UtE='; style-src 'self' 'sha256-/E9mWhsj4Fv5EEVSpeSBuwHZ5xjG1rmKyvqqlSzeacU='; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CPJO4Xj/PZCUzhukGf2cDaSAJhx7I/nh/BI1NAsZxPU='; style-src 'self' 'sha256-/E9mWhsj4Fv5EEVSpeSBuwHZ5xjG1rmKyvqqlSzeacU='; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4176e6">
 <meta name="color-scheme" content="light dark">
@@ -313,6 +313,7 @@
   var state = {
     token: '', apiBase: '', authenticated: false, connecting: false, sending: false,
     activePage: 'chat', sessions: [], artifacts: [], currentSessionId: '', messages: [], routerSnapshot: null, artifactDetail: null,
+    answerDrafts: {},
     loading: { chat: false, tasks: false, todos: false, artifacts: false }
   }
   var installEvent = null
@@ -697,6 +698,9 @@
   }
   function renderInbox(data) {
     var container = byId('inbox-list')
+    var active = document.activeElement
+    var activeKey = active && active.dataset ? active.dataset.answerDraft : null
+    var selection = active && activeKey ? [active.selectionStart, active.selectionEnd] : null
     var rows = inboxRows(data)
     container.replaceChildren()
     if (!rows.length) { empty(container, '暂无待处理事项'); return }
@@ -723,6 +727,10 @@
         input.maxLength = 4000
         input.placeholder = '输入回答…'
         input.required = true
+        var draftKey = text(item.runId || item.taskId) + ':' + text(item.decisionId || item.id)
+        input.dataset.answerDraft = draftKey
+        input.value = state.answerDrafts[draftKey] || ''
+        input.addEventListener('input', function () { state.answerDrafts[draftKey] = input.value })
         var submit = make('button', 'btn small primary', '提交回答')
         submit.type = 'submit'
         form.append(input, submit)
@@ -746,6 +754,10 @@
       card.append(result)
       container.append(card)
     })
+    if (activeKey) {
+      var restored = container.querySelector('[data-answer-draft="' + CSS.escape(activeKey) + '"]')
+      if (restored) { restored.focus(); restored.setSelectionRange(selection[0], selection[1]) }
+    }
   }
   function renderArtifacts(data) {
     var container = byId('artifact-list')
@@ -786,7 +798,8 @@
     var route = name === 'chat' ? 'sessions' : name === 'tasks' ? 'runs' : name === 'todos' ? 'notifications' : 'artifacts'
     var container = byId(name === 'chat' ? 'session-list' : name === 'tasks' ? 'task-list' : name === 'todos' ? 'inbox-list' : 'artifact-list')
     var status = byId({ chat: 'chat-status', tasks: 'task-status', todos: 'inbox-status', artifacts: 'artifact-status' }[name])
-    loading(container)
+    var preserveArtifactDetail = name === 'artifacts' && Boolean(state.artifactDetail)
+    if (!preserveArtifactDetail) loading(container)
     status.textContent = '正在刷新…'
     try {
       var data
@@ -808,13 +821,13 @@
         if (!state.authenticated || state.activePage !== name) return
         if (name === 'tasks') renderTasks(data)
         else if (name === 'todos') renderInbox(data)
-        else { state.artifactDetail = null; renderArtifacts(data) }
+        else renderArtifacts(data)
       }
       status.textContent = '已刷新 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false })
     } catch (error) {
       if (!state.authenticated || authFailure(error)) return
-      failure(container, new Error(scopedFailure(error) || error.message))
-      status.textContent = error.hint || ''
+      if (!preserveArtifactDetail) failure(container, new Error(scopedFailure(error) || error.message))
+      status.textContent = error.hint || (scopedFailure(error) || error.message)
     } finally {
       state.loading[name] = false
       refreshButton.disabled = false
@@ -884,6 +897,7 @@
         attentionId: text(item.decisionId || item.id) || undefined,
         answer: answer
       } })
+      delete state.answerDrafts[text(item.runId || item.taskId) + ':' + text(item.decisionId || item.id)]
       result.textContent = '回答已提交。'
       await loadPage('todos')
     } catch (error) {

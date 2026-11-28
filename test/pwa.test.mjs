@@ -352,6 +352,17 @@ test('mobile HTML has a strict hash-based CSP, viewport, install prompt and SW r
   assert.match(html, /无法连接执行服务/)
 })
 
+test('mobile polling preserves answer drafts and an open artifact detail', async () => {
+  const script = mobileScript(await read('mobile.html'))
+  assert.match(script, /answerDrafts: \{\}/)
+  assert.match(script, /state\.answerDrafts\[draftKey\] = input\.value/)
+  assert.match(script, /delete state\.answerDrafts\[/)
+  assert.match(script, /preserveArtifactDetail = name === 'artifacts' && Boolean\(state\.artifactDetail\)/)
+  assert.match(script, /if \(!preserveArtifactDetail\) loading\(container\)/)
+  assert.match(script, /else renderArtifacts\(data\)/)
+  assert.match(script, /data-answer-draft/)
+})
+
 test('mobile API is an explicit device-scope allowlist with no privileged entry points', async () => {
   const html = await read('mobile.html')
   const script = mobileScript(html)

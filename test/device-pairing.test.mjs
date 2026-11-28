@@ -40,10 +40,15 @@ test('pairing returns one plaintext token and persists only its hash and limited
   assert.equal(await store.verify('dsm_not-a-real-token'), null)
 })
 
-test('default device scopes exclude control, admin, and share', async t => {
+test('default device scopes exclude approval while an explicit approval grant is accepted', async t => {
   const { store } = await fixture(t)
   const paired = await store.pair()
-  assert.deepEqual(paired.scopes, [...DEVICE_SCOPES])
+  assert.deepEqual(paired.scopes, ['chat', 'tasks', 'inbox', 'artifacts'])
+  assert.equal(DEVICE_SCOPES.includes('approval'), false)
+  assert.equal(paired.scopes.includes('approval'), false)
+  const approved = await store.pair({ scopes: ['chat', 'approval'] })
+  assert.deepEqual(approved.scopes, ['chat', 'approval'])
+  assert.deepEqual((await store.verify(approved.token)).scopes, ['chat', 'approval'])
   for (const scope of ['control', 'admin', 'share']) {
     assert.equal(paired.scopes.includes(scope), false)
     await assert.rejects(store.pair({ scopes: ['chat', scope] }), { status: 400, code: 'INVALID_DEVICE_SCOPES' })

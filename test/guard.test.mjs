@@ -23,7 +23,7 @@ const BASE = {
 
 function harness(config) {
   const guard = createGuard({ ...BASE, config })
-  guard.bindChild('child-1', { runId: 'run-1', label: 'superagent-1' })
+  guard.bindChild('child-1', { runId: 'run-1', label: '超级智能体-执行-1' })
   const call = (name, args, agent = { id: 'child-1' }) => guard.checkToolCall({ name, arguments: args, agent })
   return { guard, call }
 }
@@ -78,6 +78,8 @@ test('credential stores are refused for reading and writing', () => {
     'C:\\Users\\tester\\.aws\\credentials',
     'C:\\Users\\tester\\.npmrc',
     'C:\\Users\\tester\\.git-credentials',
+    'C:\\Users\\tester\\.config\\gh\\hosts.yml',
+    'C:\\Users\\tester\\.azure\\accessTokens.json',
     'C:\\work\\proj\\.git\\config',
   ]) {
     const read = call('read', { file_path: file })
@@ -151,6 +153,19 @@ test('alternate file and terminal tools use the same policy', () => {
   assert.equal(call('terminal_send', { sessionId: 't1', text: 'npm test' }).blocked, false)
 })
 
+test('namespaced tool aliases cannot bypass shell or file path policy', () => {
+  const { call } = harness()
+  for (const name of ['mcp__local__bash', 'functions.bash', 'filesystem.shell', 'mcp__local__pwsh']) {
+    assert.equal(call(name, { command: 'rm -rf /' }).rule, 'cmd/recursive-force-delete', name)
+  }
+  for (const name of ['functions.write', 'filesystem.write', 'mcp__local__write']) {
+    assert.equal(call(name, { file_path: 'C:\\Windows\\alias.txt' }).rule, 'path/system-directory', name)
+  }
+  for (const name of ['mcp__local__read_file', 'filesystem.read']) {
+    assert.equal(call(name, { file_path: 'C:\\Users\\tester\\.config\\gh\\hosts.yml' }).rule, 'path/credentials', name)
+  }
+})
+
 test('normal development commands are not blocked', () => {
   const { call, guard } = harness()
   for (const command of [
@@ -167,6 +182,20 @@ test('normal development commands are not blocked', () => {
     assert.equal(call('bash', { command }).blocked, false, command)
   }
   assert.equal(guard.snapshot('run-1'), null)
+})
+
+test('credential command markers cover gh and Azure credential stores', () => {
+  const { call } = harness()
+  for (const command of [
+    'cat ~/.config/gh/hosts.yml',
+    'type C:\\Users\\tester\\.config\\gh\\hosts.yml',
+    'cat ~/.azure/accessTokens.json',
+    'Get-Content ~/.azure/accessTokens.json',
+  ]) {
+    const verdict = call('bash', { command })
+    assert.equal(verdict.blocked, true, command)
+    assert.equal(verdict.rule, 'cmd/credential-access', command)
+  }
 })
 
 test('an explicit allow is recorded and overrides the matching denial', () => {
@@ -195,6 +224,24 @@ test('an explicit allow is recorded and overrides the matching denial', () => {
   assert.match(guard.reportSection('run-1'), /2 explicit allow\(s\) recorded/)
 })
 
+test('guard snapshots and reports redact credentials without losing diagnostic keys', () => {
+  const { guard, call } = harness()
+  const secrets = ['bearer-value', 'authorization-value', 'token-value', 'password-value', 'secret-value', 'api-key-value']
+  call('bash', { command: 'curl -H "Authorization: Bearer bearer-value" --token token-value --password=password-value '
+    + 'https://example.test?secret=secret-value&api_key=api-key-value > C:\\Windows\\audit.txt' })
+  const snapshot = guard.snapshot('run-1')
+  const report = guard.reportSection('run-1')
+  const serialized = JSON.stringify(snapshot)
+  for (const secret of secrets) {
+    assert.equal(serialized.includes(secret), false, secret)
+    assert.equal(report.includes(secret), false, secret)
+  }
+  assert.match(serialized, /Authorization/)
+  assert.match(serialized, /\[redacted\]/)
+  assert.match(report, /token/)
+  assert.match(report, /\[redacted\]/)
+})
+
 test('blocked events are counted, attributed, and capped', () => {
   const { guard, call } = harness({ maxEvents: 2 })
   call('write', { file_path: 'C:\\Windows\\a' })
@@ -206,7 +253,7 @@ test('blocked events are counted, attributed, and capped', () => {
   assert.equal(snapshot.omitted, 1)
   assert.equal(snapshot.byRule['path/system-directory'], 1)
   assert.equal(snapshot.byRule['cmd/recursive-force-delete'], 1)
-  assert.equal(snapshot.events[0].label, 'superagent-1')
+  assert.equal(snapshot.events[0].label, '超级智能体-执行-1')
   assert.match(guard.reportSection('run-1'), /further event\(s\) were counted/)
 })
 
@@ -223,22 +270,135 @@ test('the OS temp directory stays writable even under a system path', () => {
   assert.equal(call('write', { file_path: 'C:\\Windows\\TEMP2\\scratch.txt' }).blocked, true)
 })
 
-test('a quoted node script is not mistaken for a redirect', () => {
-  // The real incident ran with cwd=C:\ and was blocked as `C:\^`. Operators
-  // inside a quoted -e body must never be read as write targets.
-  const guard = createGuard({ ...BASE, cwd: 'C:\\', config: {} })
-  guard.bindChild('child-1', { runId: 'run-1' })
-  const call = (name, args) => guard.checkToolCall({ name, arguments: args, agent: { id: 'child-1' } })
-  const commands = [
+test('inline interpreter source is refused with auditable script guidance', () => {
+  const { guard, call } = harness()
+  for (const command of [
     'node -e "console.log(1 > 0)"',
-    'node -e "const f = x => x + 1"',
-    "node -e \"const r = /^a/.test('a')\"",
-    'node -e "const n = 1 ^ 2; console.log(n)"',
+    'node --eval "console.log(1)"',
+    'python -c "print(1)"',
+    'perl -e "print 1"',
+    'ruby -e "puts 1"',
+    'env MODE=lab node --eval "console.log(1)"',
+    'sudo -u root python3.12 -c "print(1)"',
+  ]) {
+    const verdict = call('bash', { command })
+    assert.equal(verdict.blocked, true, command)
+    assert.equal(verdict.rule, 'cmd/inline-interpreter', command)
+    assert.match(verdict.reason, /workspace script/i)
+  }
+  assert.equal(call('bash', { command: 'node scripts/build.js' }).blocked, false)
+  assert.equal(call('bash', { command: 'python scripts/check.py' }).blocked, false)
+  assert.equal(guard.snapshot('run-1').events.length, 7)
+})
+
+test('PowerShell encoded commands are refused across aliases, combinations, and wrappers', () => {
+  const { call } = harness()
+  const encoded = Buffer.from('Set-Content -Path C:\\outside\\pwn.txt -Value pwn', 'utf16le').toString('base64')
+  const commands = [
+    `pwsh -EncodedCommand ${encoded}`,
+    `powershell -encodedcommand ${encoded}`,
+    `pwsh -e ${encoded}`,
+    `powershell.exe -enc ${encoded}`,
+    `pwsh -ec ${encoded}`,
+    `powershell.exe -en ${encoded}`,
+    `powershell.exe -encodedc ${encoded}`,
+    `powershell.exe -encodedcomm ${encoded}`,
+    `pwsh -NoLogo -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encoded}`,
+    `powershell -nop -w hidden -e ${encoded}`,
+    `pwsh -EncodedCommand:${encoded}`,
+    `pwsh -EncodedCommand=${encoded}`,
+    `powershell.exe /EncodedCommand ${encoded}`,
+    `"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -enc ${encoded}`,
+    `env MODE=lab pwsh -EncodedCommand ${encoded}`,
+    `sudo -u root powershell -enc ${encoded}`,
+    `sudo --user root powershell.exe -e ${encoded}`,
+    `sudo --user=root powershell.exe -e ${encoded}`,
+    `sudo -nu root pwsh -EncodedCommand ${encoded}`,
+    `sudo --use root pwsh -EncodedCommand ${encoded}`,
+    `command pwsh -e ${encoded}`,
+    `time -f '%e' powershell -EncodedCommand ${encoded}`,
+    `time --format '%e' powershell -EncodedCommand ${encoded}`,
+    `env MODE=lab sudo -u root pwsh -NoProfile -e ${encoded}`,
+    `env -S 'powershell.exe -e ${encoded}'`,
+    `env --split-string 'powershell.exe -e ${encoded}'`,
+    `powershell.exe -NoProfile -ex Bypass -e ${encoded}`,
+    `powershell.exe -NoProfile -o text -e ${encoded}`,
+    `powershell.exe -NoProfile -if Text -e ${encoded}`,
+    `printf 'Set-Content C:/outside/pwn.txt pwn' | powershell.exe -NoProfile -NonInteractive -File -`,
+    `powershell.exe -NoProfile -File:-`,
+    `powershell.exe -NoProfile /File:-`,
   ]
   for (const command of commands) {
+    const verdict = call('bash', { command })
+    assert.equal(verdict.blocked, true, command)
+    assert.equal(verdict.rule, 'cmd/inline-interpreter', command)
+    assert.match(verdict.reason, /workspace script/i, command)
+  }
+})
+
+test('PowerShell inline command source is refused', () => {
+  const { call } = harness()
+  for (const command of [
+    'pwsh -Command "Set-Content -Path C:\\outside\\pwn.txt -Value pwn"',
+    'powershell -c "Set-Content -Path C:\\outside\\pwn.txt -Value pwn"',
+    'pwsh -NoProfile -Command:Write-Output pwn',
+    'pwsh -NoProfile -co "Write-Output pwn"',
+    'pwsh -NoProfile -comm "Write-Output pwn"',
+    'pwsh -CommandWithArgs "Write-Output pwn" arg1',
+    'pwsh -cwa "Write-Output pwn" arg1',
+    'pwsh "Write-Output pwn"',
+    'powershell.exe Get-ChildItem',
+    'env MODE=lab powershell -command "Write-Output pwn"',
+  ]) {
+    const verdict = call('bash', { command })
+    assert.equal(verdict.blocked, true, command)
+    assert.equal(verdict.rule, 'cmd/inline-interpreter', command)
+  }
+})
+
+test('PowerShell standard input is refused unless an auditable script file is explicit', () => {
+  const { call } = harness()
+  for (const command of [
+    'echo "Set-Content -Path C:\\outside\\pwn.txt -Value pwn" | pwsh -NoProfile -NonInteractive',
+    "printf 'Set-Content C:/outside/pwn.txt pwn' | powershell.exe -NoProfile",
+  ]) {
+    const verdict = call('bash', { command })
+    assert.equal(verdict.blocked, true, command)
+    assert.equal(verdict.rule, 'cmd/inline-interpreter', command)
+  }
+  assert.equal(call('bash', {
+    command: 'echo hello | pwsh -NoProfile -File scripts/build.ps1',
+  }).blocked, false)
+})
+
+test('PowerShell file scripts remain executable and their arguments are not interpreter flags', () => {
+  const { call } = harness()
+  for (const command of [
+    'pwsh -NoProfile -File scripts/build.ps1',
+    'powershell.exe /File scripts/build.ps1',
+    'powershell.exe scripts/build.ps1 -Configuration Release',
+    'pwsh -ExecutionPolicy Bypass -File C:\\work\\proj\\scripts\\build.ps1',
+    'pwsh -File scripts/build.ps1 -EncodedCommand ignored-as-script-argument',
+    'powershell -File:scripts/build.ps1 -e ignored-as-script-argument',
+    'pwsh -ExecutionPolicy Bypass scripts/build.ps1 -e ignored-as-script-argument',
+    'pwsh "C:\\work\\proj\\my scripts\\build.ps1" -e ignored-as-script-argument',
+  ]) {
     assert.equal(call('bash', { command }).blocked, false, command)
   }
-  assert.equal(guard.snapshot('run-1'), null, 'no guard event is recorded for a quoted script')
+})
+
+test('an explicit allow can override inline interpreter policy and is audited', () => {
+  const { guard, call } = harness({
+    allowCommands: [{ id: 'inline-lab', pattern: '^node --eval ', reason: 'isolated lab only' }],
+  })
+  const verdict = call('bash', { command: 'node --eval "console.log(1)"' })
+  assert.equal(verdict.blocked, false)
+  assert.equal(verdict.explicitAllow, true)
+  assert.equal(verdict.overridden, 'cmd/inline-interpreter')
+  const event = guard.snapshot('run-1').events[0]
+  assert.equal(event.rule, 'allow/inline-lab')
+  assert.equal(event.overridden, 'cmd/inline-interpreter')
+  assert.match(guard.reportSection('run-1'), /allow\/inline-lab/)
 })
 
 test('a real redirect outside the workspace is still refused', () => {
@@ -502,7 +662,7 @@ test('a blocked worker call reaches status and the final report', async () => {
     },
     subagents: {
       async startActivation(spec) {
-        if (spec.label === 'superagent-plan') {
+        if (spec.label === '超级智能体-规划') {
           return {
             childId: 'child-plan',
             result: Promise.resolve({

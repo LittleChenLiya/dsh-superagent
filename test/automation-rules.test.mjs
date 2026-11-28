@@ -59,6 +59,8 @@ function deepFreeze(value) {
 test('default and normalization support every trigger/action form and default to disabled', () => {
   assert.ok(Object.isFrozen(DEFAULT_AUTOMATION_RULE))
   assert.equal(DEFAULT_AUTOMATION_RULE.enabled, false)
+  assert.equal(DEFAULT_AUTOMATION_RULE.name, '自动规则')
+  assert.equal(DEFAULT_AUTOMATION_RULE.action.prompt, '请使用中文总结当前项目状态。')
   assert.equal(DEFAULT_AUTOMATION_RULE.output.relativePath, 'artifacts/automation.md')
 
   const normalized = normalizeAutomationRule(rule({
@@ -141,6 +143,20 @@ test('preview returns future every occurrences, source samples, permission warni
   assert.deepEqual(await fsp.readdir(context.directory), [])
 })
 
+test('source scope normalizes and previews project and instance filters', () => {
+  const scoped = normalizeAutomationRule(rule({ project: 'workspace-b',
+    trigger: { type: 'source', source: 'github', instanceId: 'gh-b', eventTypes: ['issues'] } }))
+  assert.equal(scoped.project, 'workspace-b')
+  assert.equal(scoped.trigger.instanceId, 'gh-b')
+  const samples = [
+    { source: 'github', instanceId: 'gh-a', project: 'workspace-a', type: 'issues', id: 1 },
+    { source: 'github', instanceId: 'gh-b', project: 'workspace-a', type: 'issues', id: 2 },
+    { source: 'github', instanceId: 'gh-b', project: 'workspace-b', type: 'issues', id: 3 },
+  ]
+  assert.deepEqual(previewAutomationRule(scoped, { now: NOW, sources: samples }).matches.map(sample => sample.id), [3])
+  assert.throws(() => normalizeAutomationRule(rule({ trigger: { type: 'cron', cron: '0 9 * * *', instanceId: 'x' } })), /only a source/)
+})
+
 test('absolute, traversal, UNC, drive and ambiguous output paths are rejected', () => {
   const invalidPaths = [
     '/etc/passwd', '\\etc\\passwd', 'C:\\Windows\\win.ini', 'C:relative.txt',
@@ -175,7 +191,9 @@ test('buildAutomationExecutionInput freezes output/notify contracts and augments
   assert.match(built.prompt, /"maxCost": 9/)
   assert.match(built.prompt, /"project": "D:\/work\/project"/)
   assert.match(built.prompt, /"scheduledAt": "2026-03-01T12:00:00\.000Z"/)
-  assert.match(built.prompt, /Never claim success/)
+  assert.match(built.prompt, /自动化执行契约/)
+  assert.match(built.prompt, /不要使用绝对路径/)
+  assert.match(built.prompt, /绝不声称成功/)
   assert.deepEqual(input, before)
 
   built.output.relativePath = 'changed.md'

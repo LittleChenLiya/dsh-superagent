@@ -371,7 +371,7 @@ test('direct mode runs one worker and its reply is the report', async () => {
 
   // The ledger is the same as for a planned run: one child, one model call.
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].label, 'superagent-direct')
+  assert.equal(calls[0].label, '超级智能体-执行')
   assert.match(calls[0].prompt, /name the capital of France/)
   assert.equal(finished.usage.modelCalls, 1)
   assert.equal(finished.usage.inputTokens, 10)
@@ -383,12 +383,12 @@ test('direct mode runs one worker and its reply is the report', async () => {
 
 test('direct mode skips the planner and aggregator the planned mode uses', async () => {
   const planned = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       return completed(JSON.stringify({
         subtasks: [{ title: 'A', prompt: 'do A' }, { title: 'B', prompt: 'do B' }],
       }))
     }
-    if (spec.label === 'superagent-aggregate') return completed('aggregated report')
+    if (spec.label === '超级智能体-汇总') return completed('aggregated report')
     return completed(`result for ${spec.label}`)
   })
   const plannedRun = orchestratorWith({ spawner: planned })
@@ -396,8 +396,8 @@ test('direct mode skips the planner and aggregator the planned mode uses', async
   const finishedA = await plannedRun.orchestrator.status(runA.id, 10)
   assert.equal(finishedA.plan.mode, 'planned')
   assert.equal(finishedA.report, 'aggregated report')
-  assert.ok(planned.calls.some(call => call.label === 'superagent-plan'))
-  assert.ok(planned.calls.some(call => call.label === 'superagent-aggregate'))
+  assert.ok(planned.calls.some(call => call.label === '超级智能体-规划'))
+  assert.ok(planned.calls.some(call => call.label === '超级智能体-汇总'))
 
   const direct = makeSpawner(async () => completed('one worker answered'))
   const directRun = orchestratorWith({ spawner: direct })
@@ -409,7 +409,7 @@ test('direct mode skips the planner and aggregator the planned mode uses', async
   })
   const finishedB = await directRun.orchestrator.status(runB.id, 10)
   assert.equal(finishedB.report, 'one worker answered')
-  assert.deepEqual(direct.calls.map(call => call.label), ['superagent-direct'])
+  assert.deepEqual(direct.calls.map(call => call.label), ['超级智能体-执行'])
 })
 
 test('an unknown mode is refused instead of silently running planned', async () => {

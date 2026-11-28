@@ -464,7 +464,7 @@ test('a start held for confirmation needs approve_policy, which is logged', asyn
       readUsage: async () => null,
       notify: async () => ({ delivered: false, reason: 'test' }),
       async spawnChild(spec) {
-        const text = spec.label === 'superagent-plan'
+        const text = spec.label === '超级智能体-规划'
           ? JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] })
           : 'done'
         return {

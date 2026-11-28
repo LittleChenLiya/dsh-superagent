@@ -266,7 +266,7 @@ test('an expanded template is a normal goal: same planner, same plan, same limit
       home,
       config: { workspaceIsolation: false, repoWiki: { enabled: false } },
       spawn: async spec => {
-        if (spec.label === 'superagent-plan') {
+        if (spec.label === '超级智能体-规划') {
           plannerPrompts.push(spec.request.prompt[0].text)
           // The planner owns the plan, including any ordering. The template
           // only supplies the goal text, so a dependency the planner declares
@@ -278,7 +278,7 @@ test('an expanded template is a normal goal: same planner, same plan, same limit
             ],
           }))
         }
-        if (spec.label === 'superagent-aggregate') return activation('merged report')
+        if (spec.label === '超级智能体-汇总') return activation('merged report')
         return activation(`result for ${spec.label}`)
       },
     })
@@ -336,10 +336,10 @@ test('starting from a template still hits the active-run quota', async () => {
       home,
       config: { maxActiveRuns: 1, queueOnFull: false },
       spawn: async spec => {
-        if (spec.label === 'superagent-plan') {
+        if (spec.label === '超级智能体-规划') {
           return activation(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] }))
         }
-        if (spec.label === 'superagent-aggregate') return activation('merged report')
+        if (spec.label === '超级智能体-汇总') return activation('merged report')
         return {
           childId: `child-${++childSeq}`,
           result: workerGate.then(() => ({ output: [{ type: 'text', text: 'done' }], stopReason: 'completed' })),

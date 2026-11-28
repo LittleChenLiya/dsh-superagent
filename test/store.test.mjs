@@ -29,6 +29,23 @@ test('concurrent writes to one run leave a valid file and no temp files', async 
   await fsp.rm(dir, { recursive: true, force: true })
 })
 
+test('release retries a busy breaker and does not abandon a live run lock', async () => {
+  const { store, dir } = await tempStore()
+  const id = '20260101T000000-lock'
+  const holder = { pid: process.pid, hostname: os.hostname(), at: new Date().toISOString() }
+  assert.equal((await store.acquireLock(id, holder)).acquired, true)
+  const breaker = path.join(store.runsDir, `${id}.lock.break`)
+  await fsp.writeFile(breaker, JSON.stringify({ ...holder, token: 'busy-breaker', at: new Date().toISOString() }))
+  const releasing = store.releaseLock(id)
+  await new Promise(resolve => setTimeout(resolve, 40))
+  await fsp.unlink(breaker)
+  await releasing
+  assert.equal(await store.readLock(id), null)
+  assert.equal((await store.acquireLock(id, holder)).acquired, true)
+  await store.releaseLock(id)
+  await fsp.rm(dir, { recursive: true, force: true })
+})
+
 test('run ids that could escape the runs directory are ignored', async () => {
   const { store, dir } = await tempStore()
   assert.equal(await store.read('../../etc/passwd'), null)

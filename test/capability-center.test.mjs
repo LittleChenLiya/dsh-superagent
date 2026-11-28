@@ -385,6 +385,42 @@ test('addServer writes validated MCP settings and refuses plaintext credentials'
     server: { transport: 'stdio', command: 'node' } }), error => error.statusCode === 409 && error.code === 'MCP_SERVER_EXISTS')
 })
 
+test('MCP HTTP URLs allow loopback and public hosts but reject private and internal targets', async () => {
+  const settings = settingsFixture({}, 4)
+  const center = createCapabilityCenterAdapter({ settings })
+  for (const [name, url] of [
+    ['local-http', 'http://localhost:3000/mcp'],
+    ['local-ip', 'http://127.0.0.1:8080/mcp'],
+    ['local-v6', 'http://[::1]:9000/mcp'],
+    ['public-http', 'http://mcp.example.test/mcp'],
+    ['public-https', 'https://mcp.example.test/mcp'],
+    ['public-ip', 'https://93.184.216.34/mcp'],
+  ]) {
+    const before = await center.snapshot()
+    const result = await center.addServer({ name, expectedSettingsRevision: before.settingsRevision,
+      server: { transport: 'http', url } })
+    assert.equal(result.ok, true, url)
+  }
+  const revision = await center.snapshot().then(value => value.settingsRevision)
+  for (const url of [
+    'http://10.0.0.8/mcp',
+    'https://172.16.0.8/mcp',
+    'http://169.254.169.254/mcp',
+    'https://0.0.0.0/mcp',
+    'http://[fe80::1]/mcp',
+    'https://[fd00::1]/mcp',
+    'http://192.168.1.8/mcp',
+    'https://mcp.internal/mcp',
+    'http://mcp.local/mcp',
+    'http://intranet/mcp',
+  ]) {
+    await assert.rejects(center.addServer({ name: 'blocked', expectedSettingsRevision: revision,
+      server: { transport: 'http', url } }), error => error.statusCode === 400
+      && ['INVALID_MCP_SERVER', 'MCP_URL_FORBIDDEN'].includes(error.code), url)
+  }
+  await center.dispose()
+})
+
 test('settings writes are serialized so a stale concurrent request cannot win', async () => {
   const gate = deferred()
   const settings = settingsFixture({ docs: { enabled: true } }, 1)

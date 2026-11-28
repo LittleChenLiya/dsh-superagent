@@ -563,7 +563,7 @@ test('cancelling one subtask keeps the run alive, and rerunning it revives only 
   let firstAttempt = 0
   let planCalls = 0
   const spawnChild = async spec => {
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       planCalls += 1
       return {
         childId: `plan-${planCalls}`,
@@ -576,7 +576,7 @@ test('cancelling one subtask keeps the run alive, and rerunning it revives only 
         dispose: async () => {},
       }
     }
-    if (spec.label === 'superagent-1') {
+    if (spec.label === '超级智能体-执行-1') {
       firstAttempt += 1
       if (firstAttempt === 1) {
         return {
@@ -591,7 +591,7 @@ test('cancelling one subtask keeps the run alive, and rerunning it revives only 
     }
     return {
       childId: `child-${spec.label}`,
-      result: Promise.resolve(completed(spec.label === 'superagent-aggregate' ? 'report' : 'b finished')),
+      result: Promise.resolve(completed(spec.label === '超级智能体-汇总' ? 'report' : 'b finished')),
       dispose: async () => {},
     }
   }
