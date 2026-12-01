@@ -8,6 +8,11 @@ along with the next code release. A doc-only version leaves `lib/` and `bin/`
 byte-identical to the version before it, and the pinned install line in the
 README is updated to the version being released.
 
+## 0.27.3 — 2026-12-01
+
+- 右侧栏的搜索按钮恢复可用：顶栏与右栏在同一段高度上重叠，顶栏把整条 44px 空带子的指针事件也一起接走了，点右栏顶部的搜索图标会落在顶栏上。顶栏现在不接收指针事件，只保留自己的按钮可点。
+- 右栏展开期间，右上角的收起按钮继续固定在面板右上角原位置。
+
 ## 0.27.2 — 2026-11-27
 
 - 启动时按长期目标标题回填旧的“未命名”超级智能体会话，不覆盖用户自定义标题；简单任务也可从对应运行目标恢复可读名称。
