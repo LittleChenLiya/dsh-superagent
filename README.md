@@ -8,10 +8,10 @@
 
 ## 30 秒上手
 
-1. **装。** 桌面端侧边栏 **插件** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.7`；或命令行：
+1. **装。** 桌面端侧边栏 **插件** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`；或命令行：
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.7
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
    ```
 
    装完**重启 DSH**。默认路由是 `deepseek-official` / `deepseek-flash`。把 key 放进启动宿主的环境：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。

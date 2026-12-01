@@ -242,7 +242,7 @@ test('apply seats the 超级智能体 entry between 插件 and 自动化任务',
   assert.equal(typeof row.component, 'function')
 })
 
-test('only the Host panellist creates the plugin entry and the header has no rail controls', async () => {
+test('only the Host panellist creates the plugin entry and the header keeps one rail toggle', async () => {
   const { exports } = await materialize()
   const registered = []
   exports.apply({ slots: {
@@ -258,12 +258,16 @@ test('only the Host panellist creates the plugin entry and the header has no rai
   assert.equal(nodes.some(node => node.props?.['data-plugin-entry'] === 'superagent'), false,
     'the internal sidebar must not duplicate the Host entry')
   assert.equal(nodes.some(node => node.props?.className === 'dsa-sidebar'), false)
-  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the default page mounts no rail or drawer')
-  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false, 'no rail search remains')
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the rail stays closed by default')
+  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false,
+    'no rail search is mounted while the rail is closed')
   assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-workbench')), false,
-    'the workbench is gone from the conversation page')
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-header-action'), false,
-    'the header no longer mounts rail controls')
+    'the workbench is not mounted while the rail is closed')
+  const toggles = nodes.filter(node => node.type === 'button' && node.props?.className === 'dsa-header-action')
+  assert.equal(toggles.length, 1, 'the header mounts exactly one rail toggle')
+  assert.equal(toggles[0].props['aria-label'], '展开右侧栏')
+  assert.equal(toggles[0].props['aria-expanded'], false)
+  assert.equal(toggles[0].props['aria-controls'], 'dsa-workbench')
   assertRemovedMenuControls(nodes)
 })
 
@@ -905,7 +909,10 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   const css = source.slice(start, end)
   assert.match(css, /\.dsa-root > \.dsa-header\{[^}]*display:flex[^}]*justify-content:flex-start[^}]*min-height:48px/u,
     'the plain conversation header is a single title row')
-  assert.match(css, /\.dsa-root > \.dsa-header \.dsa-title\{[^}]*pointer-events:auto/u)
+  assert.match(css, /\.dsa-root > \.dsa-header \.dsa-title\{[^}]*pointer-events:none/u,
+    'the title lets pointer events fall through to the rail underlay')
+  assert.match(css, /\.dsa-root > \.dsa-header > \*\{pointer-events:auto\}/u,
+    'only the header controls opt back into pointer events')
   assert.match(css, /\.dsa-main \.dsa-flow\{[^}]*width:min\(792px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(902px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-composer\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
@@ -926,8 +933,10 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   const head = nodes.find(node => node.props?.className === 'dsa-header dsa-main-head')
   assert.ok(head)
   assert.equal(textOf(head), '检查视觉与交互。', 'the header shows the conversation title only')
-  assert.equal([...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action').length, 0,
-    'no header controls remain')
+  const headerActions = [...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action')
+  assert.equal(headerActions.length, 1, 'the header keeps exactly the rail toggle')
+  assert.equal(headerActions[0].props['aria-controls'], 'dsa-workbench')
+  assert.equal(headerActions[0].props['aria-label'], '展开右侧栏')
   assert.ok([...walkTree(nodes)].some(node => node.props?.className === 'dsa-assistant-bubble'
     && textOf(node).includes('已核对三档布局。')))
 })
@@ -3339,16 +3348,20 @@ test('UI assembly: long task titles keep a two-line visual contract', async () =
   assert.equal(source.includes('text.length > 72'), true, 'title summarization no longer cuts at 32 characters')
 })
 
-test('the default conversation page shows one title and no rail', async () => {
+test('the default conversation page shows one title and a closed rail toggle', async () => {
   const card = await panelHarness({}, { defaultRailOpen: false })
   const nodes = card.render()
   const titles = nodes.filter(node => node.type === 'h1' && node.props?.className === 'dsa-title')
   assert.equal(titles.length, 1, 'the header contains one title only')
   assert.equal(textOf(titles[0]), '超级智能体')
-  assert.equal(nodes.some(node => node.type === 'aside'), false, 'no rail or drawer is mounted')
-  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false, 'no rail search remains')
+  const body = nodes.find(node => node.props?.className === 'dsa-body')
+  assert.equal(body.props['data-rail'], 'closed', 'the rail column starts closed')
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'no rail is mounted while closed')
+  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false, 'no rail search remains while closed')
   assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-workbench')), false)
-  assert.equal(nodes.some(node => node.type === 'button' && node.props?.['aria-label'] === '展开右侧栏'), false)
+  const toggles = nodes.filter(node => node.type === 'button' && node.props?.['aria-label'] === '展开右侧栏')
+  assert.equal(toggles.length, 1, 'the header offers the rail toggle')
+  assert.equal(toggles[0].props['aria-controls'], 'dsa-workbench')
   assert.ok(nodes.some(node => node.type === 'textarea' && node.props?.['aria-label'] === '给超级智能体发消息'),
     'the composer stays on the page')
 })
@@ -3470,4 +3483,172 @@ test('the header title follows the first user message and truncates it', async (
   const empty = await panelHarness({}, { homeVisible: true })
   const fallback = empty.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
   assert.equal(textOf(fallback), '超级智能体')
+})
+
+/** Click the single header rail toggle and return the fresh render. */
+async function openRailForTest(card) {
+  const nodes = card.render()
+  const toggle = nodes.find(node => node.type === 'button' && node.props?.className === 'dsa-header-action')
+  assert.ok(toggle, 'the header offers the rail toggle')
+  await toggle.props.onClick()
+  return card.render()
+}
+
+function railFixture() {
+  const goal = {
+    id: 'goal-rail', goal: '恢复超级智能体的工作台', title: '恢复超级智能体的工作台',
+    status: 'running', ownerSessionId: 'chat-rail', updatedAt: 5,
+    phases: [], decisions: [], subtasks: [],
+    artifacts: [{ id: 'art-rail', name: '验收报告.md', href: '/work/验收报告.md' }],
+  }
+  return {
+    goal,
+    workbench: {
+      name: '测试工作台', projects: [], runs: [], inbox: [], goals: [goal],
+      sessions: [{
+        sessionId: 'chat-rail', title: '右栏会话', messages: [
+          { id: 'rail-preview-user', role: 'user', text: '修复右栏', at: 1 },
+          { id: 'rail-preview-assistant', role: 'assistant', text: '右栏已经恢复。', at: 2 },
+        ],
+      }],
+    },
+  }
+}
+
+test('the rail toggle opens the workbench and toggling or Escape closes it', async () => {
+  const { workbench } = railFixture()
+  const card = await panelHarness({ workbench })
+  let nodes = card.render()
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the rail starts closed')
+
+  nodes = await openRailForTest(card)
+  const rail = nodes.find(node => node.type === 'aside')
+  assert.ok(rail, 'the toggle mounts the rail')
+  assert.equal(rail.props.id, 'dsa-workbench')
+  assert.equal(rail.props.className, 'dsa-workbench')
+  assert.equal(textOf([...walkTree(rail)].find(node => node.type === 'h2')), '超级智能体的工作台')
+  assert.ok([...walkTree(rail)].some(node => node.props?.['data-rail-search'] === 'true'),
+    'the open rail offers inline search')
+  const recent = [...walkTree(rail)].filter(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
+  assert.equal(recent.length, 1, 'the rail lists the recent task')
+  assert.match(textOf(recent[0]), /恢复超级智能体的工作台/u)
+  const artifacts = [...walkTree(rail)].filter(node => String(node.props?.className ?? '').includes('dsa-artifact-item'))
+  assert.equal(artifacts.length, 1, 'the rail lists the work artifact')
+  assert.match(textOf(artifacts[0]), /验收报告\.md/u)
+
+  const close = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '收起右侧栏')
+  assert.ok(close, 'the open rail flips the toggle label')
+  await close.props.onClick()
+  nodes = card.render()
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'toggling again closes the rail')
+
+  nodes = await openRailForTest(card)
+  const root = nodes.find(node => node.props?.className === 'dsa-root')
+  root.props.onKeyDown(escapeEvent())
+  nodes = card.render()
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'Escape closes the open rail')
+})
+
+test('rail search reads the global workbench and artifacts, and Escape exits search', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async route => {
+    const url = String(route)
+    requests.push(url)
+    if (url.includes('/workbench?scope=global&q=')) {
+      return jsonResponse({ sessionId: 'chat-a', runs: [], inbox: [], goals: [{
+        id: 'goal-search', goal: '验收发布', title: '验收发布', status: 'completed', ownerSessionId: 'chat-rail',
+        phases: [], decisions: [], subtasks: [],
+      }] })
+    }
+    if (url.includes('/artifacts?')) {
+      return jsonResponse({ artifacts: [{
+        id: 'art-search', runId: 'run-search', name: '验收清单.md', href: '/work/验收清单.md', ownerSessionId: 'chat-rail',
+      }] })
+    }
+    return jsonResponse({})
+  }
+  try {
+    const { workbench } = railFixture()
+    const card = await panelHarness({ workbench }, { effects: true })
+    let nodes = await openRailForTest(card)
+    const search = nodes.find(node => node.type === 'button' && node.props?.['data-rail-search'] === 'true')
+    assert.ok(search, 'the rail head carries the search button')
+    await search.props.onClick()
+    nodes = card.render()
+    const input = nodes.find(node => node.type === 'input' && node.props?.['data-rail-search-input'] === 'true')
+    assert.ok(input, 'the head switches to an inline search input')
+    assert.ok(nodes.some(node => node.type === 'button' && node.props?.['aria-label'] === '退出搜索'),
+      'search mode offers one exit control')
+
+    input.props.onChange({ target: { value: '验收' } })
+    card.render()
+    const effect = card.effects.findLast(entry => entry.dependencies?.length === 1 && entry.dependencies[0] === '验收')
+    assert.ok(effect, 'typing schedules the debounced search')
+    effect.run()
+    await new Promise(resolve => setTimeout(resolve, 250))
+    nodes = card.render()
+
+    const benchRequest = requests.find(url => url.includes('/workbench?scope=global&q='))
+    assert.ok(benchRequest, 'search reads the global workbench')
+    assert.match(decodeURIComponent(benchRequest), /q=验收/u)
+    assert.ok(requests.some(url => url.includes('/artifacts?')), 'search also reads artifacts')
+    const list = nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-list'))
+    assert.ok(list, 'the rail renders the task list search')
+    assert.match(textOf(list), /验收发布/u)
+    const products = [...walkTree(list)].find(node => node.props?.['aria-label'] === '产物搜索结果')
+    assert.ok(products, 'artifact matches get their own labelled section')
+    assert.match(textOf(products), /验收清单\.md/u)
+
+    input.props.onKeyDown(escapeEvent())
+    nodes = card.render()
+    assert.equal(nodes.some(node => node.props?.['data-rail-search-input'] === 'true'), false,
+      'Escape in the input exits search')
+    assert.ok(nodes.some(node => node.props?.['data-rail-search'] === 'true'), 'the search button returns')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('a rail task opens a read-only session preview that uses the Host openSession bridge', async () => {
+  const opened = []
+  const { workbench } = railFixture()
+  const card = await panelHarness({ workbench }, {
+    uiWorkspace: { openSession: async sessionId => { opened.push(sessionId); return { sessionId } } },
+  })
+  let nodes = await openRailForTest(card)
+  const recent = nodes.find(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
+  assert.ok(recent, 'the rail lists the recent task')
+  await recent.props.onClick()
+  nodes = card.render()
+
+  const preview = nodes.find(node => String(node.props?.className ?? '').includes('dsa-session-preview'))
+  assert.ok(preview, 'clicking a rail task previews its session')
+  assert.equal(preview.props['data-session-id'], 'chat-rail')
+  const previewNodes = [...walkTree(preview)]
+  assert.match(textOf(preview), /修复右栏/u)
+  assert.match(textOf(preview), /右栏已经恢复。/u)
+  assert.equal(previewNodes.some(node => node.type === 'textarea'), false, 'the preview is read-only')
+  assert.ok(previewNodes.some(node => node.props?.['data-rail-back'] === 'true'), 'the preview offers a back control')
+  const open = previewNodes.find(node => node.type === 'button' && node.props?.['data-action'] === 'open-session')
+  assert.ok(open, 'the preview offers one open-session action')
+  await open.props.onClick()
+  assert.deepEqual(opened, ['chat-rail'], 'opening the preview defers navigation to the Host bridge')
+})
+
+test('the empty home keeps the rail closed by default and shows no task detail card', async () => {
+  const card = await panelHarness({}, { homeVisible: true })
+  let nodes = card.render()
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the empty home starts without the rail')
+  assert.ok(nodes.some(node => node.props?.['data-conversation'] === 'home'), 'the home surface is mounted')
+
+  nodes = await openRailForTest(card)
+  const home = nodes.find(node => node.props?.['data-conversation'] === 'home')
+  assert.ok(home, 'opening the rail leaves the home surface in place')
+  assert.ok([...walkTree(home)].some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'),
+    'the product mark stays visible')
+  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-flow-detail')).length, 0,
+    'opening the rail never mounts a task detail card')
+  const rail = nodes.find(node => node.type === 'aside')
+  assert.ok(rail && textOf(rail).includes('暂无最近任务或产物'), 'the empty rail explains itself')
 })
