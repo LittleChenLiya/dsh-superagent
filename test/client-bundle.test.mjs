@@ -242,7 +242,7 @@ test('apply seats the 超级智能体 entry between 插件 and 自动化任务',
   assert.equal(typeof row.component, 'function')
 })
 
-test('only the Host panellist creates the plugin entry and Rail search stays in place', async () => {
+test('only the Host panellist creates the plugin entry and the header has no rail controls', async () => {
   const { exports } = await materialize()
   const registered = []
   exports.apply({ slots: {
@@ -254,28 +254,16 @@ test('only the Host panellist creates the plugin entry and Rail search stays in 
   assert.equal(brandedEntries[0].props.name, 'sidebar.panellist')
 
   const card = await panelHarness({}, { defaultRailOpen: false })
-  let nodes = card.render()
+  const nodes = card.render()
   assert.equal(nodes.some(node => node.props?.['data-plugin-entry'] === 'superagent'), false,
     'the internal sidebar must not duplicate the Host entry')
   assert.equal(nodes.some(node => node.props?.className === 'dsa-sidebar'), false)
-  const railToggle = nodes.find(node => node.props?.['aria-label'] === '展开右侧栏')
-  assert.ok(railToggle, 'the main header exposes the rightbar toggle')
-  assert.deepEqual(nodes.filter(node => node.props?.className === 'dsa-header-action')
-    .map(node => node.props['aria-label']), ['展开右侧栏'])
-  assertRemovedMenuControls(nodes)
-  railToggle.props.onClick()
-  nodes = card.render()
-  const head = nodes.find(node => String(node.props?.className ?? '').includes('dsa-side-head'))
-  assert.ok(head, 'the workbench head is always mounted with the rightbar')
-  assert.deepEqual([...walkTree(head)].filter(node => node.props?.['data-rail-search'] === 'true')
-    .map(node => [node.props['aria-label'], node.props.title]), [['搜索任务与交付', '搜索任务与交付']])
-  assert.equal([...walkTree(head)].some(node => node.props?.['aria-label'] === '收起右侧栏'), false,
-    'the workbench head has no duplicate close icon')
-  nodes = await openSearch(card)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-    'Rail search becomes an inline input instead of opening a drawer')
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'),
-    'Rail search renders its results inside the rail')
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the default page mounts no rail or drawer')
+  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false, 'no rail search remains')
+  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-workbench')), false,
+    'the workbench is gone from the conversation page')
+  assert.equal(nodes.some(node => node.props?.className === 'dsa-header-action'), false,
+    'the header no longer mounts rail controls')
   assertRemovedMenuControls(nodes)
 })
 
@@ -359,76 +347,6 @@ test('memo/forwardRef host components are not mistaken for missing exports', asy
   assert.ok(!text.includes('Button'), text)
 })
 
-test('the ready panel links a scoped follow-up and a direct artifact preview from inspector search', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async route => {
-    requests.push(String(route))
-    return String(route).includes('/artifact?')
-      ? { ok: true, text: async () => '# Feedback' }
-      : String(route).includes('/runs/a?')
-        ? jsonResponse(first)
-        : jsonResponse({ artifacts: [] })
-  }
-  try {
-    const first = { id: 'a', goal: 'Release notes', status: 'running', parentSessionId: 'chat-a',
-      artifacts: [{ name: 'Feedback.md', href: 'feedback.md' }] }
-    const goal = {
-      id: 'g1', goal: first.goal, ownerSessionId: 'chat-a', status: 'running', decisions: [],
-      phases: [
-        { id: 'p1', title: 'Draft', status: 'running', runId: first.id },
-        { id: 'p2', title: 'Review', status: 'pending', dependsOn: ['p1'] },
-      ],
-    }
-    const patch = { selectedGoalId: goal.id, messages: [
-      { id: 'receipt', role: 'assistant', text: '已接下任务', taskId: goal.id, at: Date.now() },
-      { id: 'phase-receipt', role: 'assistant', text: '阶段 p1 已通过验收', taskId: goal.id,
-        phaseId: 'p1', runId: first.id, at: Date.now() },
-    ], workbench: { sessionId: 'chat-a', runs: [first], goals: [goal], inbox: [] } }
-    const openSummary = async () => {
-      const card = await panelHarness(patch, { defaultRailOpen: false })
-      let nodes = card.render()
-      assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-task-receipt-card')), false)
-      assert.equal(nodes.some(node => node.props?.className === 'dsa-hero'), false)
-      nodes = await openSearch(card)
-      const row = () => nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row')
-        && node.props.title === first.goal)
-      assert.ok(row(), 'search results expose the current task')
-      await row().props.onClick()
-      await settle()
-      nodes = card.render()
-      if (!nodes.some(node => node.props?.['data-flow-detail'])) {
-        await row().props.onClick()
-        await settle()
-        nodes = card.render()
-      }
-      assert.ok(nodes.some(node => node.props?.['data-flow-detail']),
-        `the selected task expands inline in the conversation flow: ${textOf(nodes).slice(-900)}`)
-      return { card, nodes }
-    }
-    const artifactCase = await openSummary()
-    const artifactDetail = artifactCase.nodes.find(node => node.props?.['data-flow-detail'])
-    assert.ok(artifactDetail, `the selected task expands inline in the conversation flow: ${textOf(artifactCase.nodes).slice(-900)}`)
-    const artifact = [...walkTree(artifactDetail)].find(node => node.type === 'button' && textOf(node).includes('查看产物'))
-    assert.ok(artifact, 'the current-task artifact opens directly without the raw task list')
-    await artifact.props.onClick()
-    assert.equal(artifactCase.card.model().preview?.kind, 'md', JSON.stringify({ requests, reason: artifactCase.card.model().reason, detailError: artifactCase.card.model().detailError, previewError: artifactCase.card.model().previewError }))
-    assert.equal(artifactCase.nodes.some(node => node.props?.title === '打开阶段 p1 的执行证据'), false,
-      'phase receipts do not add a duplicate task card')
-
-    const followupCase = await openSummary()
-    const followupDetail = followupCase.nodes.find(node => node.props?.['data-flow-detail'])
-    assert.ok(followupDetail)
-    const followup = [...walkTree(followupDetail)].find(node => node.type === 'button' && textOf(node).includes('补充要求'))
-    assert.ok(followup, 'the current-task summary exposes one scoped follow-up')
-    await followup.props.onClick()
-    assert.equal(followupCase.card.model().reply.taskId, goal.id)
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
 test('ordinary conversation keeps assistant bubbles without legacy task cards or badges', async () => {
   const card = await panelHarness({
     messages: [
@@ -457,35 +375,7 @@ test('ordinary conversation keeps assistant bubbles without legacy task cards or
   assert.equal(textOf(nodes).includes('阶段已完成。'), false, 'phase receipts do not add duplicate cards')
 })
 
-test('dispatch metadata stays out of chat and task history mounts only from inspector search', async () => {
-  const now = Date.now()
-  const goals = [
-    { id: 'g1', goal: '源码目录盘点', status: 'running', phases: [],
-      subtasks: [{ index: 1, title: '前端工作线', status: 'running', childId: 'child-1' }] },
-    { id: 'g2', goal: 'Git 工作树审计', status: 'completed', phases: [] },
-  ]
-  const card = await panelHarness({
-    messages: [
-      { id: 'user-request', role: 'user', text: '盘点这些任务', at: now },
-      { id: 'dispatch-1', role: 'assistant', text: '已派出多个会话', taskIds: ['g1', 'g2', 'g2'], at: now },
-      { id: 'worker-dispatch', role: 'assistant', text: '已派出子会话', taskId: 'g1', at: now },
-    ],
-    workbench: { goals, runs: [], inbox: [] },
-  }, { defaultRailOpen: false })
-  let nodes = card.render()
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-dispatch-strip'), false)
-  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-task-receipt-card')), false)
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-task-home'), false)
-  assertRemovedMenuControls(nodes)
-  nodes = await openSearch(card)
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'), 'the task list is available from Rail search')
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-dispatch-strip'), false,
-    'opening search does not move dispatch metadata into the task list')
-  assertRemovedMenuControls(nodes)
-})
-
-test('openRun ignores stale responses and shows inline retry state', async () => {
+test('openRun ignores stale responses and retries after a failure', async () => {
   const originalFetch = globalThis.fetch
   const first = deferred()
   const second = deferred()
@@ -495,10 +385,7 @@ test('openRun ignores stale responses and shows inline retry state', async () =>
     const openingA = card.dispatch({ type: 'openRun', runId: 'run-a', owner: 'owner' })
     assert.equal(card.model().detail, null, 'switching runs clears the previous detail immediately')
     assert.equal(card.model().detailBusy, true)
-    const loadingCard = await panelHarness({ detailBusy: true, detailTarget: { runId: 'run-a', owner: 'owner' } })
-    const loading = loadingCard.render().find(node => String(node.props?.className ?? '').includes('loading-stale'))
-    assert.ok(loading, 'the pending run exposes the stale-detail loading state')
-    assert.equal(loading.props['aria-busy'], 'true')
+    assert.equal(card.model().detailTarget?.runId, 'run-a')
     const openingB = card.dispatch({ type: 'openRun', runId: 'run-b', owner: 'owner' })
     second.resolve({ ok: true, status: 200, json: async () => ({ ok: true, data: { id: 'run-b', goal: 'B', status: 'running' } }) })
     await openingB
@@ -803,228 +690,16 @@ test('opening an independent run clears the previous goal selection', async () =
     await card.dispatch({ type: 'openRun', runId: runB.id, owner: 'chat-a' })
     assert.equal(card.model().selectedGoalId, runB.id, 'an independent run replaces goal A selection')
     assert.ok(card.model().workbench.runs.some(run => run.id === runB.id), 'the opened run is available to navigation immediately')
-    const selectedCard = await panelHarness({ selectedGoalId: runB.id, workbench: card.model().workbench },
-      { defaultRailOpen: true })
-    const railNodes = selectedCard.render()
-    const active = railNodes.find(node => String(node.props?.className ?? '').includes('dsa-recent-item')
-      && node.props['data-recent-task'] === runB.id)
-    assert.ok(active, 'the independent run has a recent-task entry')
-    assert.equal(active.props['data-session-title'], '独立任务 B',
+    const { exports } = await materialize()
+    const taskModel = { selectedGoalId: runB.id, goals: [goalA], runs: [runB] }
+    const entries = exports.recentTaskEntries(taskModel)
+    assert.equal(entries[0].id, runB.id, 'the independent run stays available to task navigation')
+    assert.equal(exports.recentTaskTitle(taskModel, entries[0]), '独立任务 B',
       'a recent task uses its task goal as the navigation title')
-    assert.equal(textOf([...walkTree(active)].find(node => node.props?.className === 'dsa-recent-title')), '独立任务 B')
-    const nodes = await openSearch(selectedCard)
-    await selectedCard.dispatch({ type: 'focusGoal', goalId: runB.id })
-    const current = selectedCard.render().find(node => node.props?.['aria-label'] === '当前任务')
-    assert.ok(current && textOf(current).includes('执行阶段 B'), 'the current-task overview still follows run B')
-    assert.equal(textOf(nodes).includes('undefined'), false, 'a run without phases never renders an undefined phase title')
-    const detailCard = await panelHarness({ detail: runB, workbench: { goals: [goalA], runs: [runB], inbox: [] } })
-    const detailText = textOf(detailCard.render())
-    assert.match(detailText, /执行阶段 B/u, 'run detail falls back to phaseTitle when phases are absent')
-    assert.equal(detailText.includes('undefined'), false)
+    assert.equal(exports.recentTaskTitle(taskModel, entries[0]).includes('undefined'), false)
   } finally {
     globalThis.fetch = originalFetch
   }
-})
-
-test('untitled owning sessions use the task goal in recent-task navigation', async () => {
-  const goal = {
-    id: 'goal-untitled-session', title: '任务标题不得回退', goal: '任务目标不得回退', status: 'running',
-    ownerSessionId: 'chat-untitled', phases: [],
-  }
-  const card = await panelHarness({ workbench: {
-    goals: [goal], runs: [], inbox: [], sessions: [{
-      sessionId: 'chat-untitled', title: '', first: '首条消息详情不得回退',
-      preview: '助手回复不得进入标题', updatedAt: '2026-11-28T09:00:00.000Z',
-    }],
-  } }, { defaultRailOpen: true })
-  const recent = card.render().find(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
-  assert.ok(recent)
-  assert.equal(recent.props['data-session-title'], '任务标题不得回退')
-  assert.equal(textOf([...walkTree(recent)].find(node => node.props?.className === 'dsa-recent-title')), '任务标题不得回退')
-  assert.doesNotMatch(textOf(recent), /首条消息详情不得回退|助手回复不得进入标题/u,
-    'message details never replace the task goal in recent-task navigation')
-})
-
-test('SessionHome never uses a first message as an ordinary session title', async () => {
-  const sensitiveFirst = '敏感首条消息'
-  const session = { sessionId: 'chat-untitled-home', title: '', first: sensitiveFirst,
-    preview: '安全的助手预览', updatedAt: '2026-11-28T09:00:00.000Z' }
-  const model = { sessionId: 'chat-current', messages: [],
-    workbench: { goals: [], runs: [], sessions: [session] } }
-  const { exports } = await materialize()
-  const [entry] = exports.recentSessionEntries(model)
-  assert.equal(entry.title, '未命名会话')
-  assert.doesNotMatch(entry.title, /敏感首条消息/u)
-  const [activeEntry] = exports.recentSessionEntries({ ...model, sessionId: session.sessionId,
-    messages: [{ id: 'active-user', role: 'user', text: sensitiveFirst }] })
-  assert.equal(activeEntry.title, '未命名会话', 'the active transcript also uses the neutral title placeholder')
-  const directPreview = exports.sessionPreview(model, { sessionId: session.sessionId })
-  assert.equal(directPreview.title, '未命名会话')
-  assert.doesNotMatch(directPreview.title, /敏感首条消息/u)
-
-  const card = await panelHarness({ workbench: model.workbench }, { defaultRailOpen: false })
-  let nodes = card.render()
-  const home = nodes.find(node => node.props?.['data-conversation'] === 'home')
-  const recent = [...walkTree(home)].find(node => node.props?.['data-session-card'] === 'true')
-  assert.ok(recent, 'SessionHome renders the ordinary session card')
-  assert.equal(recent.props['data-session-title'], '未命名会话')
-  const cardTitle = [...walkTree(recent)].find(node => node.props?.className === 'dsa-session-card-title')
-  assert.equal(textOf(cardTitle), '未命名会话')
-  assert.doesNotMatch(textOf(cardTitle), /敏感首条消息/u)
-
-  await recent.props.onClick()
-  nodes = card.render()
-  const preview = nodes.find(node => node.props?.['data-session-preview-root'] === 'true')
-  assert.ok(preview)
-  assert.equal(preview.props['data-session-title'], '未命名会话')
-  const workbenchHeading = [...walkTree(preview)].find(node => node.type === 'h2')
-  assert.equal(textOf(workbenchHeading), '超级智能体的工作台')
-  assert.doesNotMatch(textOf(workbenchHeading), /敏感首条消息/u)
-})
-
-test('SessionHome keeps same-title ordinary sessions by id and excludes taskKey siblings', async () => {
-  const duplicateTitle = '你是 长期自主运行的独立验收'
-  const sessions = [
-    { sessionId: 'ordinary-old', title: duplicateTitle, preview: '旧会话进展', updatedAt: '2026-11-28T08:00:00.000Z' },
-    { sessionId: 'ordinary-new', title: `  ${duplicateTitle}  `, preview: '新会话进展', updatedAt: '2026-11-28T10:00:00.000Z' },
-    { sessionId: 'task-old', title: '同一任务旧会话', taskKey: 'release-task', preview: '旧阶段已完成', updatedAt: '2026-11-28T09:00:00.000Z' },
-    { sessionId: 'task-new', title: '同一任务新会话', taskKey: 'release-task', preview: '验收包已生成', updatedAt: '2026-11-28T11:00:00.000Z' },
-    { sessionId: 'different', title: '另一个验收目标', preview: '不同任务正常展示', updatedAt: '2026-11-28T07:00:00.000Z' },
-  ]
-  const model = { sessionId: 'current', messages: [], workbench: { goals: [], runs: [], sessions } }
-  const { exports } = await materialize()
-  const entries = exports.recentSessionEntries(model)
-  assert.deepEqual(entries.map(entry => entry.sessionId), ['ordinary-new', 'ordinary-old', 'different'],
-    'taskKey sessions never enter SessionHome while same-title ordinary sessions remain distinct')
-  assert.equal(entries.some(entry => entry.sessionId === 'task-new'), false)
-
-  const card = await panelHarness({ workbench: model.workbench }, { defaultRailOpen: false })
-  const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
-  const cards = [...walkTree(home)].filter(node => node.props?.['data-session-card'] === 'true')
-  assert.deepEqual(cards.map(node => node.props['data-session-id']), ['ordinary-new', 'ordinary-old', 'different'])
-  assert.equal(cards.filter(node => node.props['data-session-title'] === duplicateTitle).length, 2)
-  await cards.find(node => node.props['data-session-id'] === 'ordinary-new').props.onClick()
-  const preview = card.render().find(node => node.props?.['data-session-preview-root'] === 'true')
-  assert.equal(preview.props['data-session-id'], 'ordinary-new', 'each same-title ordinary session opens its own id')
-})
-
-test('SessionHome excludes task-owned sessions while keeping same-title ordinary sessions by id', async () => {
-  const title = '生产宿主发送恢复验收'
-  const workbench = {
-    goals: [{ id: 'goal-recovery', title, status: 'running', ownerSessionId: 'task-recovery', phases: [] }],
-    runs: [{ id: 'run-recovery', goalId: 'goal-recovery', goal: title, status: 'completed', updatedAt: '2026-11-28T12:00:00.000Z',
-      artifacts: [{ name: '恢复验收报告.md', href: '/artifacts/recovery.md' }] }],
-    inbox: [],
-    sessions: [
-      { sessionId: 'task-recovery', title, taskOwned: true, updatedAt: '2026-11-28T14:00:00.000Z' },
-      { sessionId: 'ordinary-a', title, taskOwned: false, preview: '普通会话 A', updatedAt: '2026-11-28T13:00:00.000Z' },
-      { sessionId: 'ordinary-b', title, taskOwned: false, preview: '普通会话 B', updatedAt: '2026-11-28T11:00:00.000Z' },
-    ],
-  }
-  const model = { sessionId: 'task-recovery', messages: [{ id: 'a1', role: 'assistant', text: '任务恢复完成', at: 14000 }],
-    workbench }
-  const { exports } = await materialize()
-  assert.deepEqual(exports.recentSessionEntries(model).map(entry => entry.sessionId), ['ordinary-a', 'ordinary-b'],
-    'a task-owned active session and its listed card are both excluded without title-based deduplication')
-  assert.deepEqual(exports.recentTaskEntries(model).map(task => task.id), ['goal-recovery'],
-    'the task remains available to the rightbar')
-
-  const card = await panelHarness({ sessionId: 'task-recovery', messages: [], workbench }, { defaultRailOpen: true })
-  const nodes = card.render()
-  const home = nodes.find(node => node.props?.['data-conversation'] === 'home')
-  const cards = [...walkTree(home)].filter(node => node.props?.['data-session-card'] === 'true')
-  assert.deepEqual(cards.map(node => node.props['data-session-id']), ['ordinary-a', 'ordinary-b'])
-  assert.equal(cards.every(node => node.props['data-session-title'] === title), true)
-  const recent = nodes.find(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
-  assert.ok(recent && textOf(recent).includes(title), 'the rightbar still shows the task')
-  assert.match(textOf(nodes), /恢复验收报告\.md/u, 'the rightbar still shows the task artifact')
-})
-
-test('SessionHome infers task identity without taskOwned and preserves same-title ordinary ids', async () => {
-  const title = '生产宿主同名会话'
-  const workbench = {
-    goals: [{ id: 'goal-inferred', title, ownerSessionId: 'goal-owner', phaseSessionIds: { p1: 'phase-owner' } }],
-    runs: [{ id: 'run-inferred', goal: title, parentSessionId: 'run-parent', ownerSessionId: 'run-owner' }],
-    sessions: [
-      { sessionId: 'by-task-key', title, taskKey: 'shared-task' },
-      { sessionId: 'by-goal-id', title, goalId: 'goal-inferred' },
-      { sessionId: 'by-task-id', title, taskId: 'run-inferred' },
-      { sessionId: 'by-nested-task', title, task: { id: 'run-inferred' } },
-      { sessionId: 'goal-owner', title },
-      { sessionId: 'phase-owner', title },
-      { sessionId: 'run-parent', title },
-      { sessionId: 'run-owner', title },
-      { sessionId: 'by-owner-relation', title, parent: { sessionId: 'goal-owner' } },
-      { sessionId: 'by-parent-chain', title, parentSessionId: 'by-owner-relation' },
-      { sessionId: 'session-superagent-d94a31df9d4c7b446ee17cae9ae7dc3e', title },
-      { sessionId: 'ordinary-a', title, taskOwned: false },
-      { sessionId: 'ordinary-b', title },
-      { sessionId: 'ordinary-parented', title, parentSessionId: 'ordinary-a' },
-      { sessionId: 'chat-superagent-notes', title },
-    ],
-  }
-  const model = { sessionId: 'session-superagent-d94a31df9d4c7b446ee17cae9ae7dc3e',
-    messages: [{ id: 'active-task', role: 'assistant', text: '任务会话不得进入首页', at: 20000 }], workbench }
-  const { exports } = await materialize()
-  assert.deepEqual(exports.recentSessionEntries(model).map(entry => entry.sessionId),
-    ['ordinary-a', 'ordinary-b', 'ordinary-parented', 'chat-superagent-notes'],
-    'every positive task signal excludes legacy rows without taskOwned; only a real parent chain counts')
-  assert.deepEqual(exports.recentSessionEntries({ sessionId: 'session-superagent-unlisted-task', messages: model.messages,
-    workbench: { ...workbench, sessions: [] } }), [], 'an unlisted active superagent session cannot be re-added from messages')
-
-  const card = await panelHarness({ sessionId: model.sessionId, messages: [], workbench }, { defaultRailOpen: false })
-  const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
-  const cards = [...walkTree(home)].filter(node => node.props?.['data-session-card'] === 'true')
-  assert.deepEqual(cards.map(node => node.props['data-session-id']),
-    ['ordinary-a', 'ordinary-b', 'ordinary-parented', 'chat-superagent-notes'])
-  assert.equal(cards.every(node => node.props['data-session-title'] === title), true)
-})
-
-test('SessionHome never merges untitled sessions into one card', async () => {
-  const sessions = [
-    { sessionId: 'untitled-empty', title: '', updatedAt: '2026-11-28T10:00:00.000Z' },
-    { sessionId: 'untitled-space', title: '   ', updatedAt: '2026-11-28T09:00:00.000Z' },
-    { sessionId: 'untitled-missing', updatedAt: '2026-11-28T08:00:00.000Z' },
-    { sessionId: 'titled', title: '有标题会话', updatedAt: '2026-11-28T07:00:00.000Z' },
-  ]
-  const model = { sessionId: 'current', messages: [], workbench: { goals: [], runs: [], sessions } }
-  const { exports } = await materialize()
-  assert.deepEqual(exports.recentSessionEntries(model).map(entry => entry.sessionId),
-    ['untitled-empty', 'untitled-space', 'untitled-missing', 'titled'])
-  const card = await panelHarness({ workbench: model.workbench }, { defaultRailOpen: false })
-  const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
-  const cards = [...walkTree(home)].filter(node => node.props?.['data-session-card'] === 'true')
-  assert.equal(cards.length, 4)
-  assert.equal(cards.filter(node => node.props['data-session-title'] === '未命名会话').length, 3)
-})
-
-test('SessionHome hides generic and title-repeating previews and tightens top spacing', async () => {
-  const model = { sessionId: 'current', messages: [], workbench: { goals: [], runs: [], sessions: [
-    { sessionId: 'generic', title: '通用会话', preview: '打开会话可查看完整内容。', updatedAt: '2026-11-28T12:00:00.000Z' },
-    { sessionId: 'repeat', title: '发布已完成', preview: '发布已完成', updatedAt: '2026-11-28T11:00:00.000Z' },
-    { sessionId: 'progress', title: '发布验收', preview: '验收包已生成，剩余一项签名核对。', updatedAt: '2026-11-28T10:00:00.000Z' },
-  ] } }
-  const { exports } = await materialize()
-  assert.deepEqual(exports.recentSessionEntries(model).map(entry => [entry.sessionId, entry.preview]),
-    [['generic', ''], ['repeat', ''], ['progress', '验收包已生成，剩余一项签名核对。']])
-  const card = await panelHarness({ workbench: model.workbench }, { defaultRailOpen: false })
-  const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
-  const homeNodes = [...walkTree(home)]
-  assert.ok(homeNodes.some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'
-    && /^data:image\/png;base64,/.test(node.props.src)),
-  'SessionHome shows the centered product mark instead of a text greeting')
-  assert.equal(homeNodes.some(node => node.type === 'h1'), false,
-    'the old greeting text line is gone')
-  assert.equal(homeNodes.filter(node => node.type === 'p').length, 0,
-    'SessionHome does not render the redundant subtitle paragraph')
-  assert.doesNotMatch(textOf(home), /告诉我目标，我会帮你推进、处理异常，并在完成后交付。/u)
-  assert.equal(homeNodes.filter(node => node.props?.['data-session-card'] === 'true').length, 3,
-    'SessionHome keeps the recent-session cards')
-  assert.ok(card.render().some(node => node.type === 'textarea' && node.props.placeholder === '想做什么，直接跟我说…'),
-    'the composer keeps its placeholder')
-  assert.equal([...walkTree(home)].filter(node => node.props?.className === 'dsa-session-card-preview').length, 1)
-  const source = await readFile(clientPath, 'utf8')
-  assert.match(source, /\.dsa-main \.dsa-chat-home\{[^}]*padding:clamp\(8px,2vh,24px\)/u)
 })
 
 test('recent sessions use numeric recency and never list nested task identity', async () => {
@@ -1064,95 +739,11 @@ test('recent tasks merge transitively by task identity and owner session, keepin
   assert.equal(entries[0].status, 'completed')
 })
 
-test('rightbar merges task states, preserves artifact filenames and shows one empty state', async () => {
-  const at = '2026-11-28T10:00:00.000Z'
-  const longName = 'release-acceptance-evidence-20261128-final-signed.pdf'
-  const runs = [
-    { id: 'run-old', goalId: 'goal-same', goal: '旧任务标题', status: 'running', parentSessionId: 'chat-a', updatedAt: '2026-11-28T08:00:00.000Z' },
-    { id: 'run-new', goalId: 'goal-same', goal: '最新任务目标', status: 'completed', parentSessionId: 'chat-a', updatedAt: at,
-      artifacts: [{ name: longName, href: `/artifacts/${longName}` }] },
-  ]
-  const card = await panelHarness({ workbench: { goals: [], runs, inbox: [], sessions: [{ sessionId: 'chat-a', title: '重复会话标题' }] } },
-    { defaultRailOpen: true })
-  let nodes = card.render()
-  const recent = nodes.filter(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
-  assert.equal(recent.length, 1)
-  assert.equal(textOf([...walkTree(recent[0])].find(node => node.props?.className === 'dsa-recent-title')), '最新任务目标')
-  const statusDot = [...walkTree(recent[0])].find(node => node.props?.className === 'dsa-recent-status')
-  assert.ok(statusDot, 'task state is carried by the status dot, not recent-meta')
-  assert.match(recent[0].props['aria-label'], /已完成/u)
-  assert.equal([...walkTree(recent[0])].some(node => node.props?.className === 'dsa-recent-meta'), false)
-  const artifact = nodes.find(node => String(node.props?.className ?? '').includes('dsa-artifact-item'))
-  assert.equal(textOf([...walkTree(artifact)].find(node => node.props?.className === 'dsa-artifact-name')), longName)
-  assert.doesNotMatch(textOf(artifact), /重复会话标题/u, 'artifact source does not repeat the session title')
-  assert.equal([...walkTree(artifact)].find(node => node.props?.className === 'dsa-artifact-name').props.title, longName)
-
-  const repeatedSource = await panelHarness({ workbench: { goals: [], inbox: [], sessions: [{ sessionId: 'chat-a', title: '同一任务标题' }],
-    runs: [{ id: 'run-source', goal: '同一任务标题', status: 'completed', parentSessionId: 'chat-a',
-      artifacts: [{ name: '报告.md', href: '/artifacts/report.md' }] }] } }, { defaultRailOpen: true })
-  const repeatedArtifact = repeatedSource.render().find(node => String(node.props?.className ?? '').includes('dsa-artifact-item'))
-  assert.equal([...walkTree(repeatedArtifact)].some(node => node.props?.className === 'dsa-artifact-source'), false,
-    'artifact rows never render a source line')
-  assert.equal([...walkTree(repeatedArtifact)].some(node => node.props?.className === 'dsa-artifact-meta'), false,
-    'artifact rows contain only the filename')
-
-  const empty = await panelHarness({ workbench: { goals: [], runs: [], inbox: [], sessions: [] } }, { defaultRailOpen: true })
-  nodes = empty.render()
-  assert.match(textOf(nodes), /暂无最近任务或产物/u)
-  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-recent-item')), false)
-  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-artifact-item')), false)
-  assert.doesNotMatch(textOf(nodes), /0\s*(?:项|个|条)/u)
-})
-
-test('rightbar keeps one empty state for null, undefined and empty lists across close and reopen', async () => {
-  for (const value of [null, undefined, []]) {
-    const card = await panelHarness({
-      tasks: value, goals: value, runs: value, artifacts: value,
-      workbench: { projects: [], tasks: value, goals: value, runs: value, inbox: [], sessions: [] },
-    }, { defaultRailOpen: false })
-    for (let pass = 0; pass < 2; pass++) {
-      let nodes = card.render()
-      assert.equal(nodes.some(node => node.type === 'aside'), false, 'the empty rightbar starts closed')
-      nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-      nodes = card.render()
-      const empty = nodes.filter(node => node.props?.className === 'dsa-workbench-empty'
-        && node.children.includes('暂无最近任务或产物'))
-      assert.equal(empty.length, 1, `${String(value)} shows exactly one empty state on pass ${pass + 1}`)
-      assert.equal(empty[0].props.role, 'status')
-      assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-recent-item')), false)
-      assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-artifact-item')), false)
-      assert.doesNotMatch(textOf(nodes), /0\s*(?:项|个|条)/u)
-      nodes.find(node => node.props?.['aria-label'] === '收起右侧栏').props.onClick()
-      assert.equal(card.render().some(node => node.type === 'aside'), false)
-    }
-  }
-})
-
-test('rightbar renders each nonempty task, goal, run or artifact source without the empty state', async () => {
-  const cases = [
-    { patch: { tasks: [{ id: 'task-only', goal: '独立任务', status: 'running' }] }, selector: 'dsa-recent-item' },
-    { patch: { goals: [{ id: 'goal-only', goal: '独立目标', status: 'running' }] }, selector: 'dsa-recent-item' },
-    { patch: { runs: [{ id: 'run-only', goal: '独立运行', status: 'completed' }] }, selector: 'dsa-recent-item' },
-    { patch: { artifacts: [{ id: 'artifact-only', name: '报告.md', href: '/artifacts/report.md' }] }, selector: 'dsa-artifact-item' },
-  ]
-  for (const { patch, selector } of cases) {
-    const card = await panelHarness({
-      tasks: null, goals: null, runs: null, artifacts: null,
-      workbench: { projects: [], tasks: null, goals: null, runs: null, inbox: [], sessions: [] },
-      ...patch,
-    }, { defaultRailOpen: true })
-    const nodes = card.render()
-    assert.equal(nodes.some(node => String(node.props?.className ?? '').includes(selector)), true,
-      `${Object.keys(patch)[0]} renders its list`)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-workbench-empty'
-      && node.children.includes('暂无最近任务或产物')), false)
-  }
-})
-
-test('user messages are left-aligned, bubble-free and fit their content', async () => {
+test('user messages are right-aligned bubbles that fit their content', async () => {
   const source = await readFile(clientPath, 'utf8')
-  assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*align-self:flex-start/u)
-  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\)\{[^}]*width:fit-content[^}]*align-self:flex-start[^}]*padding:0[^}]*border:0[^}]*border-radius:0[^}]*background:transparent[^}]*text-align:left/u)
+  assert.match(source, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
+  assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*max-width:82%/u)
+  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\)\{[^}]*padding:10px 14px[^}]*border-radius:14px[^}]*background:var\(--dsa-chat-surface\)[^}]*text-align:left/u)
 })
 
 test('consecutive identical assistant messages collapse but different replies remain', async () => {
@@ -1169,96 +760,7 @@ test('consecutive identical assistant messages collapse but different replies re
   assert.match(textOf(nodes), /发现两项差异，需要你确认。/u)
 })
 
-test('recent session cards open one read-only preview and use the real Host openSession API', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  const opened = []
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route: String(route), body: options.body ? JSON.parse(options.body) : null })
-    return jsonResponse({})
-  }
-  try {
-    const card = await panelHarness({ workbench: {
-      goals: [], runs: [], inbox: [], sessions: [{ sessionId: 'chat-other', title: '独立对话',
-        first: '帮我检查发布流程', lastAssistant: '已复核发布流程，发现两项待确认。', updatedAt: '2026-11-28T09:00:00.000Z' }],
-    } }, { defaultRailOpen: false, uiWorkspace: { openSession: async sessionId => { opened.push(sessionId); return { sessionId } } } })
-    let nodes = card.render()
-    const recent = nodes.find(node => String(node.props?.className ?? '').includes('dsa-session-card'))
-    assert.ok(recent, `recent sessions render as native buttons: ${textOf(nodes)}`)
-    assert.equal(textOf(recent), '独立对话 已复核发布流程，发现两项待确认。')
-    await recent.props.onClick()
-    nodes = card.render()
-    const preview = nodes.find(node => node.props?.['data-session-preview-root'] === 'true')
-    assert.ok(preview, 'selection mounts exactly one ordinary session preview')
-    assert.equal(preview.props['data-session-id'], 'chat-other')
-    assert.equal(nodes.filter(node => node.props?.['data-session-preview-root'] === 'true').length, 1)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-recent-list'), false,
-      'the recent list unmounts while its preview is visible')
-    assert.equal([...walkTree(preview)].filter(node => node.props?.['data-conversation']).length, 1,
-      'the preview has exactly one ordinary conversation root')
-    assert.equal([...walkTree(preview)].filter(node => node.type === 'textarea').length, 0)
-    assert.ok([...walkTree(preview)].some(node => node.props?.['data-message-role'] === 'user'))
-    assert.ok([...walkTree(preview)].some(node => node.props?.['data-message-role'] === 'assistant'))
-    const assistant = [...walkTree(preview)].find(node => node.props?.['data-message-role'] === 'assistant')
-    assert.ok(assistant, 'the assistant reply remains visible without a repeated title')
-    assert.equal([...walkTree(assistant)].some(node => node.props?.['data-assistant-head'] === 'true'), false)
-    assert.equal([...walkTree(preview)].some(node => String(node.props?.className ?? '').includes('dsa-brandmark')), false,
-      'ordinary conversation does not restore the legacy brand badge')
-    const open = [...walkTree(preview)].find(node => node.props?.['data-action'] === 'open-session')
-    assert.equal(textOf(open), '打开会话')
-    await open.props.onClick()
-    assert.deepEqual(opened, ['chat-other'])
-    assert.equal(requests.some(request => request.route.endsWith('/session/switch')), false,
-      'the real Host API must not be proxied through the legacy switch endpoint')
-    nodes = card.render()
-    assert.equal(nodes.some(node => node.props?.['data-session-preview-root'] === 'true'), false,
-      'successful Host navigation removes the preview DOM')
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-workbench'), false,
-      'the plugin right rail is cleared after Host takeover')
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-task-title'), false,
-      'Host takeover leaves no old centered title button')
-    assert.ok(nodes.some(node => node.props?.['data-conversation'] === 'home'))
-    assert.ok(nodes.some(node => node.props?.['aria-label'] === '展开右侧栏'))
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})
-
-test('recent task navigation uses the task goal and previews one ordinary conversation', async () => {
-  const goal = {
-    id: 'goal-session-title', title: '统一发布目标', goal: '统一发布目标', status: 'running',
-    ownerSessionId: 'chat-owner', phases: [{ id: 'p1', title: '准备阶段', status: 'completed', runId: 'run-owned' }],
-  }
-  const run = {
-    id: 'run-owned', goalId: goal.id, goal: '阶段执行', phaseTitle: '执行阶段 W2', status: 'completed', parentSessionId: 'chat-owner',
-  }
-  const card = await panelHarness({ workbench: {
-    goals: [goal], runs: [run], inbox: [], sessions: [{
-      sessionId: 'chat-owner', title: '发布评审会话', first: '阶段 W2 的原始详情', preview: '助手已整理评审结论。',
-    }],
-  } }, { defaultRailOpen: true })
-  let nodes = card.render()
-  const recent = nodes.find(node => String(node.props?.className ?? '').includes('dsa-recent-item'))
-  assert.ok(recent)
-  assert.equal(textOf([...walkTree(recent)].find(node => node.props?.className === 'dsa-recent-title')), '统一发布目标')
-  assert.equal(recent.props['data-session-title'], '统一发布目标')
-  assert.doesNotMatch(textOf(recent), /发布评审会话|执行阶段 W2|阶段 W2 的原始详情/u,
-    'session and phase details do not replace the task goal')
-  await recent.props.onClick()
-  nodes = card.render()
-  const previews = nodes.filter(node => node.props?.['data-session-preview-root'] === 'true')
-  assert.equal(previews.length, 1)
-  const preview = previews[0]
-  assert.equal(preview.props['data-session-title'], '统一发布目标')
-  assert.equal([...walkTree(preview)].filter(node => node.props?.['data-conversation']).length, 1)
-  assert.ok([...walkTree(preview)].some(node => node.props?.['data-message-role'] === 'assistant'))
-  assert.equal([...walkTree(preview)].some(node => node.props?.['data-assistant-head'] === 'true'), false,
-    'ordinary assistant replies no longer repeat a visible title')
-  assert.equal([...walkTree(preview)].some(node => node.type === 'textarea'), false)
-  assert.equal([...walkTree(preview)].some(node => String(node.props?.className ?? '').includes('dsa-task-receipt-card')), false)
-})
-
-test('every panel mount keeps SessionHome visible even when the active session has restored messages', async () => {
+test('opening the panel keeps an empty Home minimal and restores the existing conversation', async () => {
   const source = await readFile(clientPath, 'utf8')
   assert.doesNotMatch(source, /\.dsa-main\[data-empty=true\]\s*>\s*\.dsa-scroll\{[^}]*display\s*:\s*none/u,
     'the empty-state flag must never hide the conversation surface')
@@ -1268,48 +770,27 @@ test('every panel mount keeps SessionHome visible even when the active session h
   const emptyMain = emptyNodes.find(node => node.props?.['data-main-chat'] === 'true')
   assert.equal(emptyMain.props['data-empty'], true)
   const home = [...walkTree(emptyMain)].find(node => node.props?.['data-conversation'] === 'home')
-  assert.ok(home, 'an empty conversation mounts SessionHome inside the visible scroll container')
-  assert.ok([...walkTree(home)].some(node => node.props?.['data-session-card'] === 'true'))
+  assert.ok(home, 'a conversation without messages mounts SessionHome inside the visible scroll container')
+  assert.ok([...walkTree(home)].some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'),
+    'an empty Home only shows the product mark')
 
   const messageCard = await panelHarness({ messages: [{ id: 'm-home-regression', role: 'user', text: '继续发布', at: 1 }] },
     { defaultRailOpen: false })
   const messageNodes = messageCard.render()
   const messageMain = messageNodes.find(node => node.props?.['data-main-chat'] === 'true')
   assert.equal(messageMain.props['data-empty'], false)
-  assert.ok([...walkTree(messageMain)].some(node => node.props?.['data-conversation'] === 'home'),
-    'restored messages never auto-open the previous Transcript')
-  assert.equal([...walkTree(messageMain)].some(node => node.props?.['data-conversation'] === 'main'), false)
-  assert.equal([...walkTree(messageMain)].some(node => node.props?.['data-message'] === 'm-home-regression'), false,
-    'the previous transcript is not mounted behind Home')
+  assert.equal([...walkTree(messageMain)].some(node => node.props?.['data-conversation'] === 'home'), false,
+    'restored messages open the previous Transcript')
+  assert.ok([...walkTree(messageMain)].some(node => node.props?.['data-conversation'] === 'main'))
+  assert.ok([...walkTree(messageMain)].some(node => node.props?.['data-message'] === 'm-home-regression'),
+    'the restored transcript is mounted')
 
-  messageCard.setSession('chat-restored-other')
   messageCard.setModel({ ...messageCard.model(), messages: [
     { id: 'm-home-regression', role: 'user', text: '继续发布', at: 1 },
     { id: 'm-late-home', role: 'assistant', text: '后台刷新不能抢走首页', at: 2 },
   ] })
-  assert.ok(messageCard.render().some(node => node.props?.['data-conversation'] === 'home'),
-    'Host session changes and late message refreshes cannot auto-enter Transcript')
-})
-
-test('restored task selection stays available to the rightbar without covering SessionHome', async () => {
-  const run = { id: 'run-restored', goal: '已恢复任务', status: 'completed', parentSessionId: 'chat-a' }
-  const card = await panelHarness({
-    selectedGoalId: run.id,
-    messages: [{ id: 'restored-message', role: 'user', text: '历史 Transcript', at: 1 }],
-    workbench: { goals: [], runs: [run], inbox: [] },
-  }, { defaultRailOpen: false })
-  let nodes = card.render()
-  assert.ok(nodes.some(node => node.props?.['data-conversation'] === 'home'))
-  assert.equal(nodes.some(node => node.props?.['data-conversation'] === 'main'), false)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-    'hydrated detail never auto-opens the inspector over Home')
-  nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-  nodes = card.render()
-  const rail = nodes.find(node => node.props?.id === 'dsa-workbench')
-  assert.equal(rail.props['data-selected-task'], run.id)
-  const selected = nodes.find(node => node.props?.['data-recent-task'] === run.id)
-  assert.equal(selected.props['data-current'], 'true')
-  assert.equal(selected.props['aria-current'], 'page')
+  assert.equal(messageCard.render().some(node => node.props?.['data-conversation'] === 'home'), false,
+    'late message refreshes keep the Transcript')
 })
 
 test('only an explicit composer send leaves SessionHome for Transcript', async () => {
@@ -1318,8 +799,13 @@ test('only an explicit composer send leaves SessionHome for Transcript', async (
     ? jsonResponse({ revision: 0, messages: [], facts: [], pending: 0 })
     : jsonResponse({})
   try {
-    const card = await panelHarness({ messages: [{ id: 'restored-user', role: 'user', text: '历史消息', at: 1 }] },
+    const restored = await panelHarness({ messages: [{ id: 'restored-user', role: 'user', text: '历史消息', at: 1 }] },
       { defaultRailOpen: false })
+    assert.ok(restored.render().some(node => node.props?.['data-conversation'] === 'main'),
+      'restored messages open the Transcript on mount')
+    assert.equal(restored.render().some(node => node.props?.['data-conversation'] === 'home'), false)
+
+    const card = await panelHarness({ messages: [] }, { defaultRailOpen: false })
     assert.ok(card.render().some(node => node.props?.['data-conversation'] === 'home'))
     const textarea = card.render().find(node => node.props?.['aria-label'] === '给超级智能体发消息')
     assert.ok(textarea, 'the visible Home composer keeps its input')
@@ -1391,30 +877,7 @@ test('Panel can call ctx.uiWorkspace.openSession directly without a wrapper or c
   }
 })
 
-test('a Host navigation failure keeps the preview and shows an actionable error', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async route => { requests.push(String(route)); return jsonResponse({}) }
-  try {
-    const card = await panelHarness({ workbench: {
-      goals: [], runs: [], inbox: [], sessions: [{ sessionId: 'chat-other', title: '独立对话', first: '预览内容' }],
-    } }, { defaultRailOpen: false, uiWorkspace: { openSession: async () => { throw new Error('宿主暂时不可用') } } })
-    let nodes = card.render()
-    await nodes.find(node => String(node.props?.className ?? '').includes('dsa-session-card')).props.onClick()
-    nodes = card.render()
-    const open = [...walkTree(nodes)].find(node => node.props?.['data-action'] === 'open-session')
-    assert.equal(await open.props.onClick(), false)
-    assert.match(card.model().toast.text, /无法打开会话：宿主暂时不可用/u)
-    nodes = card.render()
-    assert.equal(nodes.filter(node => node.props?.['data-session-preview-root'] === 'true').length, 1,
-      'a failed navigation leaves the read-only preview available for retry')
-    assert.deepEqual(requests, [], 'a Host failure never falls back to /session/switch')
-  } finally {
-    globalThis.fetch = originalFetch
-  }
-})
-
-test('user read receipts stay accessible without entering the default visual transcript', async () => {
+test('user messages render without read receipts in the plain conversation', async () => {
   const card = await panelHarness({ messages: [
     { id: 'u-pending', role: 'user', text: '等待宿主确认', pending: true, accepted: true, readAt: 1, at: 1 },
     { id: 'u-router', role: 'user', text: '路由消息已收到', readAt: 2, at: 2 },
@@ -1426,14 +889,11 @@ test('user read receipts stay accessible without entering the default visual tra
   const routed = nodes.find(node => node.props?.className === 'dsa-user' && textOf(node).includes('路由消息已收到'))
   const live = nodes.find(node => node.props?.className === 'dsa-user' && textOf(node).includes('实时消息已收到'))
   assert.ok(pending && routed && live)
-  assert.equal([...walkTree(pending)].some(node => String(node.props?.className ?? '').includes('dsa-read-receipt')), false,
-    'a pending row is not read yet')
-  for (const row of [routed, live]) {
-    const receipt = [...walkTree(row)].find(node => String(node.props?.className ?? '').includes('dsa-read-receipt'))
-    assert.ok(receipt, 'accepted messages retain their technical read state')
-    assert.equal(receipt.props.role, 'status')
-    assert.equal(receipt.props['aria-label'], '消息已读')
+  for (const row of [pending, routed, live]) {
+    assert.equal([...walkTree(row)].some(node => String(node.props?.className ?? '').includes('dsa-read-receipt')), false,
+      'the plain conversation does not mount read receipts')
   }
+  assert.equal(textOf(nodes).includes('已读'), false)
   assert.equal(textOf(nodes).includes('已送达'), false)
 })
 
@@ -1443,24 +903,20 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   const end = source.indexOf('\n`', start)
   assert.ok(start >= 0 && end > start, 'the final visual layer exists')
   const css = source.slice(start, end)
-  assert.match(css, /\.dsa-root > \.dsa-header\{[^}]*display:flex[^}]*justify-content:flex-end/u, 'the rail toggle keeps the panel corner, not the conversation column')
+  assert.match(css, /\.dsa-root > \.dsa-header\{[^}]*display:flex[^}]*justify-content:flex-start[^}]*min-height:48px/u,
+    'the plain conversation header is a single title row')
+  assert.match(css, /\.dsa-root > \.dsa-header \.dsa-title\{[^}]*pointer-events:auto/u)
   assert.match(css, /\.dsa-main \.dsa-flow\{[^}]*width:min\(792px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
-  assert.match(css, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(902px,calc\(100% - 24px - clamp\(0px,6cqi,104px\)\)\)[^}]*margin:0 auto/u)
+  assert.match(css, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(902px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-composer\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-send-recovery\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
-  assert.match(source, /\.dsa-body\[data-rail=open\]\{[^}]*grid-template-columns:minmax\(0,1fr\) 420px/u)
-  assert.match(css, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*align-self:flex-start/u)
-  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*padding:16px 20px[^}]*border:0[^}]*border-radius:16px[^}]*background:var\(--dsa-chat-card\)/u)
+  assert.match(css, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
+  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*padding:14px 18px[^}]*border:0[^}]*border-radius:16px[^}]*background:var\(--dsa-chat-card\)/u)
   assert.match(css, /\.dsa-artifact-message-head\{[^}]*border-bottom:[^}]*\}/u)
   assert.match(css, /\.dsa-artifact-message-body\{[^}]*padding:12px 16px/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-add\{[^}]*width:28px;height:28px[^}]*background:var\(--dsw-specific-selector\)/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-send\{[^}]*width:34px;height:34px[^}]*background:var\(--dsw-alias-button-info-fill\)/u)
   assert.doesNotMatch(css, /\.dsa-main \.dsa-composer \.dsa-send\{[^}]*state-success-primary/iu)
-  assert.doesNotMatch(css, /176px/u, 'the rightbar has no obsolete empty inner column')
-  const narrow = source.slice(source.indexOf('@container dsa-shell (max-width:960px)'))
-  assert.match(narrow, /\.dsa-body\[data-rail=open\]\{[^}]*grid-template-columns:minmax\(0,1fr\) 240px/u)
-  const mobile = css.slice(css.indexOf('@container dsa-shell (max-width:560px)'))
-  assert.match(mobile, /\.dsa-body\[data-rail=open\] \.dsa-workbench\{[^}]*grid-row:2/u)
 
   const card = await panelHarness({ messages: [
     { id: 'visual-user', role: 'user', text: '检查视觉与交互。', accepted: true, at: 1 },
@@ -1469,9 +925,9 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   const nodes = card.render()
   const head = nodes.find(node => node.props?.className === 'dsa-header dsa-main-head')
   assert.ok(head)
-  assert.equal(textOf(head), '')
-  assert.deepEqual([...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action')
-    .map(node => node.props['aria-label']), ['展开右侧栏'])
+  assert.equal(textOf(head), '检查视觉与交互。', 'the header shows the conversation title only')
+  assert.equal([...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action').length, 0,
+    'no header controls remain')
   assert.ok([...walkTree(nodes)].some(node => node.props?.className === 'dsa-assistant-bubble'
     && textOf(node).includes('已核对三档布局。')))
 })
@@ -1693,9 +1149,8 @@ async function panelHarness(patch = {}, options = {}) {
   const hasDetail = Boolean(currentModel.detail || currentModel.detailTarget || currentModel.workerSession || currentModel.preview)
   // The production Seat starts with the conversation; the workbench is opt-in.
   const legacyOpen = options.defaultRailOpen === true
-  const seatStateOverrides = legacyOpen
-    ? [true, null, hasDetail, options.homeVisible ?? true]
-    : [false, null, hasDetail, options.homeVisible ?? true]
+  // Seat now keeps one visual state: whether the empty conversation page is shown.
+  const seatStateOverrides = [options.homeVisible ?? true]
   let renderedModel = null
   const effects = []
   const uiWorkspace = options.uiWorkspace ?? null
@@ -2105,7 +1560,7 @@ test('null sessions share the default selection key without crossing named sessi
   }
 })
 
-test('auto-open cannot cancel an explicitly opening run after the previous selection is cleared', async () => {
+test('an explicitly opening run keeps its request after the previous selection is cleared', async () => {
   const originalFetch = globalThis.fetch
   const originalStorage = globalThis.sessionStorage
   const values = new Map()
@@ -2120,8 +1575,8 @@ test('auto-open cannot cancel an explicitly opening run after the previous selec
   globalThis.fetch = async url => String(url).includes('/runs/run-explicit?') ? response.promise : jsonResponse({})
   try {
     const card = await panelHarness({ selectedGoalId: goal.id,
-      workbench: { goals: [goal], runs: [run], inbox: [] } }, { effects: true, defaultRailOpen: true })
-    await openSearch(card)
+      workbench: { goals: [goal], runs: [run], inbox: [] } }, { effects: true })
+    card.render()
     await card.dispatch({ type: 'closeRun' })
     assert.equal(values.has('dsh-superagent:selection:chat-a'), false, 'closing the prior detail clears its saved selection')
 
@@ -2130,13 +1585,8 @@ test('auto-open cannot cancel an explicitly opening run after the previous selec
     assert.equal(card.model().detailBusy, true)
     assert.equal(card.model().selectedGoalId, null)
     card.render()
-    const autoOpen = card.effects.findLast(entry => entry.dependencies?.length === 3
-      && entry.dependencies[0] === '' && entry.dependencies[1] === `attention:${goal.id}` && entry.dependencies[2] === null)
-    assert.ok(autoOpen, 'the pending attention candidate effect runs after explicit opening clears goal selection')
-    autoOpen.run()
-    await settle()
-    assert.equal(card.model().selectedGoalId, null, 'auto-open must not replace an explicit pending run with the attention goal')
-    assert.equal(card.model().detailBusy, true, 'auto-open must not invalidate the explicit detail request')
+    assert.equal(card.model().selectedGoalId, null, 'an explicit run replaces the previous goal selection')
+    assert.equal(card.model().detailBusy, true, 'the explicit detail request stays in flight')
     assert.equal(card.model().detailTarget?.runId, run.id)
 
     response.resolve(jsonResponse(run))
@@ -2274,58 +1724,6 @@ test('drawer Tab and Shift+Tab wrap inside its visible controls, never at the sh
   assert.equal(document.activeElement, first)
 })
 
-test('Escape closes the inline task detail, then closes the rail', async () => {
-  const originalFetch = globalThis.fetch
-  const originalDocument = globalThis.document
-  const { document, attach } = keyboardDocument()
-  globalThis.document = document
-  const run = { id: 'run-sidebar', goal: '侧栏任务', status: 'completed', parentSessionId: 'chat-a' }
-  globalThis.fetch = async url => String(url).includes('/runs/run-sidebar?') ? jsonResponse(run) : jsonResponse({})
-  try {
-    const card = await panelHarness({ workbench: { goals: [], runs: [run], inbox: [] } },
-      { attach, windowWidth: 700, defaultRailOpen: false })
-    let nodes = card.render()
-    const railTrigger = nodes.find(node => node.props?.['aria-label'] === '展开右侧栏')
-    railTrigger.focus()
-    railTrigger.props.onClick()
-    nodes = card.render()
-    const searchTrigger = nodes.find(node => node.props?.['data-rail-search'] === 'true')
-    searchTrigger.focus()
-    searchTrigger.props.onClick()
-    nodes = card.render()
-    const task = nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row')
-      && node.props.title === '侧栏任务')
-    assert.ok(task)
-    task.focus()
-    await task.props.onClick()
-    nodes = card.render()
-    assert.equal(card.model().detail?.id, run.id)
-    const detail = nodes.find(node => node.props?.['aria-label'] === '任务详情')
-    assert.ok(detail, 'the task detail opens inline in the conversation flow')
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-      'no drawer is used for task details')
-    assertRemovedMenuControls(nodes)
-
-    nodes.find(node => node.props?.className === 'dsa-root').props.onKeyDown(escapeEvent())
-    nodes = card.render()
-    await flushFocus()
-    assert.equal(card.model().detail, null)
-    assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务详情'), false)
-    assert.ok(nodes.some(node => node.props?.id === 'dsa-workbench'), 'the rail stays open after the detail closes')
-    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
-      'closing the detail returns focus to the workbench toggle')
-    nodes.find(node => node.props?.className === 'dsa-root').props.onKeyDown(escapeEvent())
-    nodes = card.render()
-    await flushFocus()
-    assert.equal(nodes.some(node => node.type === 'aside'), false)
-    assert.equal(document.activeElement, railTrigger, 'closing the workbench returns focus to the main toggle')
-  } finally {
-    globalThis.fetch = originalFetch
-    if (originalDocument === undefined) delete globalThis.document
-    else globalThis.document = originalDocument
-  }
-})
-
 test('closing a drawer returns focus to the open-workbench trigger; root is only fallback', async () => {
   const { exports } = await materialize()
   const calls = []
@@ -2365,199 +1763,7 @@ test('focus restoration stays in a visible dialog and returns the real trigger a
     'after every dialog closes focus returns to the real trigger even though its sidebar is offscreen')
 })
 
-test('Escape closes inline task, worker and preview details without a drawer', async () => {
-  const originalFetch = globalThis.fetch
-  const originalDocument = globalThis.document
-  const { document, attach } = keyboardDocument()
-  globalThis.document = document
-  const run = {
-    id: 'run-focus', title: '焦点任务', status: 'completed', parentSessionId: 'chat-a',
-    subtasks: [{ childId: 'child-focus', title: '焦点子任务', status: 'completed' }],
-    artifacts: [{ name: '报告.md', href: '/work/a/report.md' }],
-  }
-  globalThis.fetch = async url => {
-    const route = String(url)
-    if (route.includes('/runs/run-focus?')) return jsonResponse(run)
-    if (route.includes('/worker/child-focus?')) return jsonResponse({ title: '焦点子任务', records: [] })
-    if (route.includes('/artifact?')) return { ok: true, text: async () => '# 报告' }
-    if (route.includes('/artifacts?')) return jsonResponse({ artifacts: [] })
-    return jsonResponse({})
-  }
-  try {
-    const card = await panelHarness({ workbench: { goals: [], runs: [run], inbox: [] } }, { attach })
-    let nodes = card.render()
-    nodes = await openSearch(card)
-    const root = () => nodes.find(node => node.props?.className === 'dsa-root')
-    const taskRow = () => nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row'))
-    const detailCard = () => nodes.find(node => node.props?.['aria-label'] === '任务详情')
-    const openRow = async () => {
-      const row = taskRow()
-      assert.ok(row, 'the opt-in workbench renders the task row')
-      attach(row)
-      row.focus()
-      await row.props.onClick()
-      nodes = card.render()
-    }
-
-    await openRow()
-    assert.ok(detailCard(), 'the task detail expands in the conversation flow')
-    assert.ok(taskRow(), 'search results stay in the rail while the detail opens inline')
-    root().props.onKeyDown(escapeEvent())
-    await flushFocus()
-    nodes = card.render()
-    assert.equal(card.model().detail, null)
-    assert.equal(detailCard(), undefined)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
-      'closing the detail returns focus to the workbench toggle')
-
-    nodes = await openSearch(card)
-    await openRow()
-    const workerButton = [...walkTree(detailCard())].find(node => node.type === 'button' && textOf(node).includes('焦点子任务'))
-    attach(workerButton)
-    workerButton.focus()
-    await workerButton.props.onClick()
-    nodes = card.render()
-    assert.equal(card.model().workerSession.id, 'child-focus')
-    root().props.onKeyDown(escapeEvent())
-    await flushFocus()
-    nodes = card.render()
-    assert.equal(card.model().workerSession, null)
-    assert.equal(card.model().detail, null)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-
-    nodes = await openSearch(card)
-    await openRow()
-    const artifactButton = [...walkTree(detailCard())].find(node => node.props?.['aria-label'] === '预览 报告.md')
-    attach(artifactButton)
-    artifactButton.focus()
-    await artifactButton.props.onClick()
-    nodes = card.render()
-    assert.equal(card.model().preview.kind, 'md')
-    root().props.onKeyDown(escapeEvent())
-    await flushFocus()
-    nodes = card.render()
-    assert.equal(card.model().preview, null)
-    assert.equal(card.model().detail, null)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assertRemovedMenuControls(nodes)
-  } finally {
-    globalThis.fetch = originalFetch
-    if (originalDocument === undefined) delete globalThis.document
-    else globalThis.document = originalDocument
-  }
-})
-
-test('narrow Escape closes detail and inspector to Rail search, then closes the workbench', async () => {
-  const originalFetch = globalThis.fetch
-  const originalDocument = globalThis.document
-  const { document, attach } = keyboardDocument()
-  globalThis.document = document
-  const run = { id: 'run-narrow', title: '窄屏任务', status: 'completed', parentSessionId: 'chat-a' }
-  globalThis.fetch = async url => String(url).includes('/runs/run-narrow?')
-    ? jsonResponse(run)
-    : jsonResponse({ artifacts: [] })
-  try {
-    const card = await panelHarness({ workbench: { goals: [], runs: [run], inbox: [] } }, {
-      attach, defaultRailOpen: false, windowWidth: 640,
-    })
-    let nodes = card.render()
-    const root = () => nodes.find(node => node.props?.className === 'dsa-root')
-    const railTrigger = nodes.find(node => node.props?.['aria-label'] === '展开右侧栏')
-    railTrigger.focus()
-    railTrigger.props.onClick()
-    nodes = card.render()
-    const openTrigger = nodes.find(node => node.props?.['data-rail-search'] === 'true')
-    openTrigger.focus()
-    openTrigger.props.onClick()
-    nodes = card.render()
-    const taskRow = nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row'))
-    taskRow.focus()
-    await taskRow.props.onClick()
-    nodes = card.render()
-    assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务详情'),
-      `the detail opens inline: ${textOf(nodes).slice(-400)}`)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-      'the narrow view uses no detail drawer')
-    root().props.onKeyDown(escapeEvent())
-    nodes = card.render()
-    await flushFocus()
-    assert.equal(card.model().detail, null)
-    assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务详情'), false)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
-      'detail Escape returns focus to the workbench toggle')
-
-    root().props.onKeyDown(escapeEvent())
-    nodes = card.render()
-    await flushFocus()
-    assert.equal(nodes.some(node => node.type === 'aside'), false, 'the second Escape closes the narrow workbench')
-    assert.ok(railTrigger, 'the real workbench toggle remains available')
-    await flushFocus()
-    assert.equal(document.activeElement?.props?.['aria-label'], '展开右侧栏',
-      'after every layer closes focus returns to the main workbench trigger')
-    assert.equal(railTrigger.isConnected, true, 'the restored trigger is attached to the document')
-  } finally {
-    globalThis.fetch = originalFetch
-    if (originalDocument === undefined) delete globalThis.document
-    else globalThis.document = originalDocument
-  }
-})
-
-test('Rail search and the task rail open on demand without a menu or default raw task list', async () => {
-  const card = await panelHarness({}, { defaultRailOpen: false })
-  let nodes = card.render()
-  assert.equal(nodes.some(node => node.type === 'aside'), false, 'the default view keeps only conversation and composer')
-  assert.equal(nodes.filter(node => node.props?.id === 'decisionSummary').length, 0,
-    'the decision summary is not mounted in the default DOM')
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false)
-  assertRemovedMenuControls(nodes)
-
-  nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-  nodes = card.render()
-  assert.ok(nodes.some(node => node.props?.className === 'dsa-workbench'))
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false,
-    'the right rail starts with recent work, not the raw task list')
-  assertRemovedMenuControls(nodes)
-  nodes = await openSearch(card)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-    'search becomes an inline rail input instead of a drawer')
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
-  assert.equal(nodes.filter(node => node.props?.id === 'decisionSummary').length, 0,
-    'search does not mount the removed current-task menu summary')
-  assert.equal(nodes.some(node => node.props?.role === 'tab'), false, 'the rail is not the old tabbed rail')
-  assertRemovedMenuControls(nodes)
-  nodes.find(node => node.props?.['aria-label'] === '退出搜索').props.onClick()
-  nodes = card.render()
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false,
-    'leaving search restores the recent-work lists')
-  assert.ok(nodes.some(node => node.props?.id === 'dsa-workbench'), 'the resident rail stays open')
-  nodes.find(node => node.props?.['aria-label'] === '收起右侧栏').props.onClick()
-  nodes = card.render()
-  assert.equal(nodes.some(node => node.type === 'aside'), false)
-})
-
-test('a workspace suggestion offers one recommended choice without a workspace switcher', async () => {
-  const card = await panelHarness({
-    messages: [{ id: 'workspace-user', role: 'user', text: '继续处理', at: Date.now() }],
-    workspaceSuggestion: { cwd: '/work/b', name: '项目 B', reason: '当前任务引用这个目录。' },
-  }, { homeVisible: false })
-  let nodes = card.render()
-  const suggestion = nodes.find(node => node.props?.['aria-label'] === '工作区建议')
-  assert.ok(suggestion)
-  assert.ok(textOf(suggestion).includes('项目 B'))
-  assert.ok(textOf(suggestion).includes('当前任务引用这个目录。'))
-  await buttonIn(suggestion, '使用推荐').props.onClick()
-  assert.equal(card.model().project.cwd, '/work/b')
-  nodes = card.render()
-  assert.equal(buttonIn(nodes.find(node => node.props?.['aria-label'] === '工作区建议'), '更改'), undefined,
-    'the removed workspace entry has no replacement change control')
-
-  const plain = await panelHarness()
-  assert.equal(plain.render().some(node => node.props?.['aria-label'] === '工作区建议'), false)
-})
-
-test('the empty composer exposes direct file attachment and the Rail exposes only search', async () => {
+test('the empty composer exposes direct file attachment', async () => {
   const originalDocument = globalThis.document
   const clicks = []
   globalThis.document = {
@@ -2588,17 +1794,8 @@ test('the empty composer exposes direct file attachment and the Rail exposes onl
     assert.equal(attach.props['aria-expanded'], undefined, 'attachment does not toggle a menu')
     attach.props.onClick()
     assert.deepEqual(clicks, ['file-picker'], 'one click opens the native file picker directly')
-    assert.ok(nodes.some(node => node.props?.['aria-label'] === '语音输入'))
-    assertRemovedMenuControls(nodes)
-
-    nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-    nodes = card.render()
-    const head = nodes.find(node => node.props?.className === 'dsa-side-head')
-    assert.equal(textOf([...walkTree(head)].find(node => node.type === 'h2')), '超级智能体的工作台')
-    assert.deepEqual([...walkTree(head)].filter(node => node.props?.['data-rail-search'] === 'true')
-      .map(node => [node.props['aria-label'], node.props.title]), [['搜索任务与交付', '搜索任务与交付']])
-    assertRemovedMenuControls(nodes)
-    nodes = await openSearch(card)
+    assert.equal(nodes.some(node => node.props?.['aria-label'] === '语音输入'), false,
+      'the composer no longer offers a voice control')
     assertRemovedMenuControls(nodes)
   } finally {
     if (originalDocument === undefined) delete globalThis.document
@@ -2606,7 +1803,7 @@ test('the empty composer exposes direct file attachment and the Rail exposes onl
   }
 })
 
-test('today summary remains deterministic and the merged task view makes no model request', async () => {
+test('today summary remains deterministic and the conversation page makes no model request', async () => {
   const { exports } = await materialize()
   const now = new Date(2026, 10, 25, 12)
   const iso = (year, month, day) => new Date(year, month, day, 9).toISOString()
@@ -2632,28 +1829,15 @@ test('today summary remains deterministic and the merged task view makes no mode
   globalThis.fetch = async () => { calls += 1; throw new Error('task view must not fetch a model') }
   try {
     const card = await panelHarness({ workbench: model.workbench })
-    let nodes = card.render()
+    const nodes = card.render()
     assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false,
-      'the raw merged task view is not mounted by default')
-    nodes = await openSearch(card)
-    assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
-    assert.equal(nodes.some(node => node.props?.['aria-label'] === '概览'), false)
-    assert.equal(nodes.some(node => node.props?.role === 'tab' && node.children.includes('概览')), false)
+      'the raw merged task view is not mounted at all')
+    assert.equal(nodes.some(node => node.props?.role === 'tab'), false)
     assert.equal(calls, 0)
   } finally {
     if (originalFetch === undefined) delete globalThis.fetch
     else globalThis.fetch = originalFetch
   }
-})
-
-test('the merged task view has no overview launcher or duplicate action', async () => {
-  const card = await panelHarness()
-  let nodes = card.render()
-  nodes = await openSearch(card)
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '概览'), false)
-  assert.equal(nodes.some(node => node.props?.role === 'tab' && node.children.includes('概览')), false)
-  assert.equal(buttonIn(nodes, '发起任务'), undefined)
 })
 
 test('task titles summarize long prompts instead of copying instructions', async () => {
@@ -2662,86 +1846,6 @@ test('task titles summarize long prompts instead of copying instructions', async
   assert.equal(exports.summarizeRunTitle(prompt), 'Worker 工具链继承验收')
   assert.equal(exports.summarizeRunTitle('处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR'), '处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR')
   assert.equal(exports.summarizeRunTitle('这是一个很长的任务名称，需要保留主题但去掉后续说明和操作步骤').length <= 33, true)
-})
-
-test('task rows hide English workspace slugs but keep friendly Chinese labels', async () => {
-  const goal = { id: 'goal-slug', goal: '工具链验收', status: 'partial', ownerSessionId: 'chat-a', phases: [] }
-  const card = await panelHarness({ selectedGoalId: goal.id, workbench: {
-    goals: [goal], runs: [], inbox: [], sessionProjects: { 'chat-a': { name: 'worker-inheritance-smoke', cwd: '/work/smoke' } },
-  } }, { defaultRailOpen: true })
-  const row = (await openSearch(card)).find(node => node.props?.className === 'dsa-rowitem dsa-task-row')
-  assert.ok(row)
-  assert.equal(textOf(row).includes('worker-inheritance-smoke'), false)
-})
-
-test('task detail merges phases, concise reasons, and inline artifacts', async () => {
-  const at = minutes => new Date(Date.now() - minutes * 60_000).toISOString()
-  const goal = {
-    id: 'goal-1', goal: '处理学习作业、修改塔防镜头并构建 EXE、检查 trpc PR',
-    status: 'partial', createdAt: at(60), phases: [
-      { id: 'p1', title: '完成学习通新作业', status: 'skipped', outcome: 'not started because w1 was blocked by a missing capability; not started because w1 was blocked by a missing capability' },
-      { id: 'p2', title: '核查 trpc/trpc 的 PR 待办', status: 'completed', runId: 'run-1' },
-      { id: 'p3', title: '改造塔防镜头并交付 Windows 试玩版', status: 'skipped', outcome: 'token budget exceeded (2062501/2000000 tokens)' },
-    ],
-  }
-  const run = { id: 'run-1', goal: '核查 trpc/trpc 的 PR 待办', status: 'completed', parentSessionId: 'chat-a',
-    artifacts: [{ name: 'Phase objective: 从现有 GitHub 会话或报告生成验收结论', href: 'report.md' }] }
-  const card = await panelHarness({ selectedGoalId: goal.id, workbench: { goals: [goal], runs: [run], inbox: [] } },
-    { defaultRailOpen: true })
-  let nodes = await openSearch(card)
-  await card.dispatch({ type: 'focusGoal', goalId: goal.id })
-  nodes = card.render()
-  const detail = nodes.find(node => node.props?.className === 'dsa-task-stages')
-  assert.ok(detail)
-  const preview = [...walkTree(detail)]
-  const text = textOf(detail)
-  assert.equal(preview.filter(node => node.props?.className === 'dsa-phase-row').length, 3)
-  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-task-row')).length, 1,
-    'a phase run does not compete with its parent goal')
-  assert.ok(text.includes('缺少所需能力'))
-  assert.ok(text.includes('Token 预算已用尽'))
-  assert.equal(text.includes('not started because'), false)
-  assert.equal(text.includes('2062501/2000000'), false)
-  assert.equal(text.includes('w1'), false)
-  assert.ok(text.includes('查看产物'))
-  assert.equal(text.includes('补充阶段要求'), false)
-})
-
-test('goal detail resolves the owning session workspace instead of the active workspace', async () => {
-  const goal = { id: 'goal-b', title: '工作区 B 目标', goal: '工作区 B 目标', status: 'running', ownerSessionId: 'chat-b', phases: [] }
-  const card = await panelHarness({
-    project: { cwd: '/work/a', name: '工作区 A' },
-    contextFacts: [
-      { id: 'fact-a', taskId: goal.id, project: '/work/a', kind: 'alias', value: 'A 别名' },
-      { id: 'fact-b', taskId: goal.id, project: '/work/b', kind: 'alias', value: 'B 别名' },
-    ],
-    workbench: { goals: [goal], runs: [], inbox: [], sessionProjects: {
-      'chat-b': { cwd: '/work/b', name: '工作区 B' },
-    } },
-  })
-  let nodes = await openSearch(card)
-  const row = nodes.find(node => node.props?.className === 'dsa-rowitem dsa-task-row' && node.props.title === goal.title)
-  assert.ok(row)
-  await row.props.onClick()
-  nodes = card.render()
-  assert.match(textOf(nodes), /B 别名/u)
-  assert.doesNotMatch(textOf(nodes), /A 别名/u)
-})
-
-test('run detail keeps internal ids and token counts out of primary copy', async () => {
-  const run = { id: 'run-1', goal: '清理运行摘要', status: 'completed', parentSessionId: 'chat-a',
-    output: 'w1 completed the work with 4000 tokens and produced a report\n下一步 p1 需要 2000 tokens 复核结果' }
-  const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [] } })
-  const nodes = card.render()
-  const detail = nodes.find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  assert.ok(detail)
-  const preview = [...walkTree(detail)]
-  const summary = preview.find(node => node.props?.className === 'dsa-run-section dsa-run-summary')
-  const actions = preview.find(node => node.props?.className === 'dsa-run-action-list')
-  assert.ok(summary)
-  assert.ok(actions)
-  assert.equal(/w1|p1|4000|2000/.test(textOf(summary)), false)
-  assert.equal(/w1|p1|4000|2000/.test(textOf(actions)), false)
 })
 
 test('long-goal phase runs do not duplicate the goal task card', async () => {
@@ -2789,68 +1893,11 @@ async function taskCardHarness(goalPatch = {}, modelPatch = {}, benchPatch = {})
     cache.end()
     return nodes
   }
-  const openRail = async () => {
-    let nodes = render()
-    if (nodes.some(node => node.props?.className === 'dsa-task-list')) return nodes
-    if (!nodes.some(node => node.props?.id === 'dsa-workbench')) {
-      nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-      nodes = render()
-    }
-    const search = nodes.find(node => node.type === 'button' && node.props?.['data-rail-search'] === 'true')
-    assert.ok(search, `the Rail head offers direct search: ${textOf(nodes).slice(-500)}`)
-    search.props.onClick()
-    nodes = render()
-    actions.length = 0
-    assertRemovedMenuControls(nodes)
-    return nodes
-  }
   const button = (nodes, label) => nodes.find(node => node.type === 'button' && (node.children ?? []).includes(label))
   const composer = nodes => nodes.find(node => node.type === 'textarea')
   const hint = (nodes, name) => nodes.find(node => String(node.props?.className ?? '').includes(name))?.children?.[0]
-  const openVoice = async () => {
-    let nodes = render()
-    const voice = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '语音输入')
-    assert.ok(voice, 'voice remains a direct composer control')
-    voice.props.onClick({ detail: 0 })
-    await flushFocus()
-    await settle()
-    return render()
-  }
-  return { render, openRail, openVoice, actions, goal, model, button, composer, hint }
+  return { render, actions, goal, model, button, composer, hint }
 }
-
-test('a phase decision shows one conclusion and hides raw failure detail by default', async () => {
-  const decision = {
-    id: 'd1', kind: 'phase-exhausted', phaseId: 'p3',
-    question: '阶段 p3「实现结算后再来一局」失败：已用尽 2 次尝试。下游阶段 p4 依赖它。可以换一种做法重试、跳过该阶段，或停止整个目标。',
-    summary: '阶段 p3「实现结算后再来一局」自动重试已结束，仍未通过验收。',
-    impact: '下游阶段 p4 正在等待；已经完成的部分会保留。',
-    reason: '已用尽 2 次尝试',
-    detail: '# Goal not reached — stopped: no progress: the same acceptance condition failed again',
-    options: ['retry', 'skip', 'stop'], source: { runId: 'run-1', failed: ['a1'] },
-  }
-  const card = await taskCardHarness({}, {}, {
-    inbox: [{ id: 'goal:goal-empty:d1', kind: 'decision', title: '阶段失败', goalId: 'goal-empty',
-      sessionId: 'chat-a', project: null, read: false, item: decision }],
-  })
-  let nodes = await card.openRail()
-  nodes = card.render({ more: { ...card.model.more, panel: 'inbox', loading: false } })
-  const attention = nodes.find(node => node.props?.className === 'dsa-attention-card')
-  assert.ok(attention, 'the decision card is present in the inbox')
-  const inner = [...walkTree(attention)]
-  assert.ok(inner.some(node => (node.children ?? []).includes('阶段「实现结算后再来一局」自动重试已结束，仍未通过验收。')))
-  assert.ok(inner.some(node => (node.children ?? []).includes('下游阶段正在等待；已经完成的部分会保留。')))
-  assert.equal(inner.some(node => node.type === 'input'), false, 'retry/skip/stop must not show a note field')
-  const details = inner.find(node => node.type === 'details')
-  assert.ok(details, 'technical detail is available on demand')
-  assert.notEqual(details.props.open, true, 'technical detail starts collapsed')
-  assert.ok(inner.some(node => node.type === 'button' && (node.children ?? []).includes('换做法重试')))
-  card.button(inner, '换做法重试').props.onClick()
-  assert.deepEqual(card.actions.at(-1), {
-    type: 'goalAction', goalId: 'goal-empty', action: 'answer', owner: 'chat-a',
-    body: { decisionId: 'd1', answer: 'retry', note: '' },
-  })
-})
 
 test('a router upload inserts its path when the default project has no cwd', async () => {
   const originalFetch = globalThis.fetch
@@ -3077,10 +2124,9 @@ test('global artifacts keep console filters, descriptor ownership, visible error
 
     nodes.find(node => node.props?.className === 'dsa-root').props.onKeyDown(escapeEvent())
     nodes = card.render()
-    assert.equal(card.model().preview, null)
-    assert.equal(card.model().detail, null, 'closing the inspector clears the cached detail selection')
     assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
       'Escape closes the inspector without a menu layer')
+    assert.equal(card.model().more.panel, null, 'the drawer panel is cleared')
     nodes = await openInspectorPanel(card, 'artifacts')
     assert.equal(card.model().more.panel, 'artifacts', 'the direct panel API remains available to tests')
 
@@ -3119,160 +2165,6 @@ test('global artifacts keep console filters, descriptor ownership, visible error
     if (originalFetch === undefined) delete globalThis.fetch
     else globalThis.fetch = originalFetch
   }
-})
-
-test('run history and automation are not separate Rail destinations', async () => {
-  const card = await panelHarness()
-  const nodes = await openSearch(card)
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '运行记录'), false)
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '自动化规则'), false)
-  assertRemovedMenuControls(nodes)
-})
-
-test('an empty task offers 加别名 and 记决定, and 加别名 only prefills the composer', async () => {
-  const card = await taskCardHarness()
-  const nodes = await card.openRail()
-  assert.ok(nodes.some(node => (node.children ?? []).includes('还没有别名或已确认的决定。')),
-    'the empty context section still renders')
-  const alias = card.button(nodes, '加别名')
-  const decision = card.button(nodes, '记决定')
-  assert.ok(alias && decision, 'both record entries sit in the expanded card')
-  assert.equal(alias.props['aria-label'], '给「空任务」加别名')
-
-  alias.props.onClick()
-  assert.deepEqual(card.actions, [], 'a prefill never sends by itself')
-  card.render()
-  await flushFocus()
-  const after = card.render()
-  assert.equal(card.composer(after).props.value, '/别名 goal-empty | ')
-  assert.equal(card.composer(after).props['aria-label'], '给超级智能体发消息',
-    'the command goes through the plain message entry, not a task follow-up')
-})
-
-test('记决定 prefills the decision template for the opened task', async () => {
-  const card = await taskCardHarness()
-  const nodes = await card.openRail()
-  card.button(nodes, '记决定').props.onClick()
-  card.render()
-  await flushFocus()
-  assert.deepEqual(card.actions, [])
-  assert.equal(card.composer(card.render()).props.value, '/决定 goal-empty | ')
-})
-
-test('an existing draft is kept intact when a record entry is used', async () => {
-  const card = await taskCardHarness()
-  let nodes = await card.openRail()
-  card.composer(nodes).props.onInput({ target: { value: '已经写了一半' } })
-  nodes = card.render()
-  assert.equal(card.composer(nodes).props.value, '已经写了一半')
-
-  card.button(nodes, '加别名').props.onClick()
-  card.render()
-  await flushFocus()
-  nodes = card.render()
-  assert.equal(card.composer(nodes).props.value, '已经写了一半', 'the draft is not replaced')
-  assert.match(card.hint(nodes, 'dsa-composer-hint'), /已原样保留/)
-  assert.deepEqual(card.actions, [])
-})
-
-test('a task follow-up context is kept and the record entry asks to leave it first', async () => {
-  const card = await taskCardHarness({}, {
-    reply: { id: 'goal-empty', taskId: 'goal-empty', text: '补充给 空任务' },
-  })
-  let nodes = await card.openRail()
-  assert.equal(card.composer(nodes).props['aria-label'], '任务补充要求')
-  card.button(nodes, '记决定').props.onClick()
-  card.render()
-  await flushFocus()
-  nodes = card.render()
-  assert.equal(card.composer(nodes).props.value, '', 'the follow-up mode keeps its empty draft')
-  assert.match(card.hint(nodes, 'dsa-composer-hint'), /取消追加/)
-  assert.deepEqual(card.actions, [])
-})
-
-test('a task outside the selected workspace is not written blind: the card asks to switch first', async () => {
-  const card = await taskCardHarness({}, {
-    project: { cwd: '/work/one', name: '工作区一' },
-  }, {
-    sessionProjects: { 'chat-a': { cwd: '/work/two', name: '工作区二' } },
-  })
-  const nodes = await card.openRail()
-  card.button(nodes, '加别名').props.onClick()
-  const after = card.render()
-  assert.equal(card.composer(after).props.value, '')
-  assert.match(card.hint(after, 'dsa-record-hint'), /其他工作区/)
-  assert.match(card.hint(after, 'dsa-record-hint'), /无法记录/)
-  assert.deepEqual(card.actions, [])
-})
-
-test('a default workspace task requires switching back before recording from a named workspace', async () => {
-  const card = await taskCardHarness({}, { project: { cwd: '/work/one', name: '工作区一' } })
-  card.button(await card.openRail(), '记决定').props.onClick()
-  const after = card.render()
-  assert.equal(card.composer(after).props.value, '')
-  assert.match(card.hint(after, 'dsa-record-hint'), /其他工作区/)
-  assert.match(card.hint(after, 'dsa-record-hint'), /无法记录/)
-})
-
-test('the task card separates current decisions from sources and evidence, and labels a receipt', async () => {  const at = Date.now()
-  const card = await taskCardHarness({}, {
-    contextFacts: [
-      { id: 'f-alias', taskId: 'goal-empty', kind: 'alias', value: '发版', confirmedAt: at, origin: 'user' },
-      { id: 'f-decision', taskId: 'goal-empty', kind: 'decision', subject: '兼容性', value: '先查旧版',
-        confirmedAt: at, phaseId: null, origin: 'user', source: 'user-message' },
-      { id: 'f-source', taskId: 'goal-empty', kind: 'source', subject: 'issues.opened', value: 'Issue #7',
-        source: 'github', origin: 'external', validFrom: at },
-      { id: 'f-evidence', taskId: 'goal-empty', kind: 'evidence', subject: '交付结论', value: '已完成',
-        source: 'run', origin: 'run', observedAt: at },
-    ],
-    messages: [{ id: 'receipt-1', role: 'assistant', text: '已把补充要求写入执行记录。', receipt: 'delivered', at }],
-  })
-  const nodes = await card.openRail()
-  const textOf = node => (node.children ?? []).filter(child => typeof child === 'string').join('')
-  assert.ok(nodes.some(node => textOf(node).includes('别名 · 发版')))
-  assert.ok(nodes.some(node => textOf(node).includes('兼容性 · 先查旧版')))
-  assert.ok(nodes.some(node => textOf(node).includes('来源 · issues.opened')), 'an external source is shown as data')
-  assert.ok(nodes.some(node => textOf(node).includes('证据 · 已完成')), 'run evidence is shown next to decisions')
-  assert.equal(nodes.some(node => (node.children ?? []).includes('已送达')), false, 'assistant messages never show a user delivery receipt')
-})
-
-test('the task card binds and unbinds a source without calling the API by hand', async () => {
-  const card = await taskCardHarness({ phases: [{ id: 'p1', title: '准备发布说明', status: 'running' }] }, {
-    project: { cwd: '/work/one', name: '工作区一' },
-    sourceBindings: [{
-      id: 'binding-1', source: 'github', objectId: 'github:1:issue:7',
-      project: '/work/one', taskId: 'goal-empty', phaseId: 'p1', autoStart: false,
-    }],
-    sourceState: {
-      instances: { feishu: { enabled: true, instanceId: 'fs' } },
-      recent: [{ source: 'feishu', instanceId: 'fs', objectId: 'feishu:t1:message:om_1',
-        status: 'unbound', data: { subject: { text: '发布检查清单' } } }],
-      deliveries: { 'binding-1': [{ key: 'e1', status: 'failed', at: Date.now(), reason: 'Router 无法接收' }] },
-    },
-  }, { sessionProjects: { 'chat-a': { cwd: '/work/one', name: '工作区一' } } })
-  const nodes = await card.openRail()
-  assert.ok(nodes.some(node => (node.children ?? []).join('').includes('github:1:issue:7')),
-    'an existing binding is visible on the task card')
-  assert.ok(nodes.some(node => (node.children ?? []).includes('Router 无法接收')))
-  card.button(nodes, '撤销').props.onClick()
-  assert.deepEqual(card.actions.at(-1), { type: 'sourceUnbind', id: 'binding-1' })
-
-  card.button(nodes, '绑定来源').props.onClick()
-  const form = card.render()
-  const object = form.find(node => node.props?.['aria-label'] === '选择收到的来源')
-  assert.ok(object, 'the card offers observed objects')
-  assert.ok(form.some(node => node.type === 'option' && (node.children ?? []).includes('发布检查清单')))
-  object.props.onChange({ target: { value: 'feishu:t1:message:om_1' } })
-  const phase = card.render().find(node => node.props?.['aria-label'] === '归到哪个阶段')
-  phase.props.onChange({ target: { value: 'p1' } })
-  const bind = card.button(card.render(), '绑定')
-  await bind.props.onClick()
-  const action = card.actions.at(-1)
-  assert.equal(action.type, 'sourceBind')
-  assert.equal(action.objectId, 'feishu:t1:message:om_1')
-  assert.equal(action.taskId, 'goal-empty')
-  assert.equal(action.phaseId, 'p1')
-  assert.equal(action.project, '/work/one')
 })
 
 test('a phase receipt click opens that phase run, and an expired run falls back to the task', async () => {
@@ -3420,18 +2312,6 @@ const jsonResponse = (data, status = 200) => ({
 })
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-async function openWorkbench(card) {
-  let nodes = card.render()
-  if (!nodes.some(node => node.type === 'aside' && node.props?.id === 'dsa-workbench')) {
-    const trigger = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '展开右侧栏')
-    assert.ok(trigger, 'the main header offers the workbench toggle')
-    trigger.props.onClick()
-    await settle()
-    nodes = card.render()
-  }
-  return nodes
-}
-
 const ADVANCED_PANEL_IDS = {
   '通知设置': 'notifications', '记忆中心': 'memory', '能力与连接': 'capabilities',
   '屏幕与控制': 'runtime', '费用': 'cost', '智能体设置': 'profiles', '设备': 'device',
@@ -3445,7 +2325,7 @@ async function openAdvancedPanel(card, label) {
 }
 
 async function openPlanForTest(card) {
-  await openSearch(card)
+  await card.dispatch({ type: 'openMore', panel: 'plan' })
   card.model().more = { ...card.model().more, panel: 'plan', loading: false, error: '', busy: {}, confirming: {},
     planDraft: { goal: '', constraints: '', tasks: '', allow: 'read, write', deny: 'shell.execute, network', isolation: 'workspace', budget: '' } }
   return card.render()
@@ -3885,197 +2765,6 @@ async function stopVoiceWithPointer(nodes) {
   return control.props.onPointerUp(pointer)
 }
 
-test('composer voice stub records PCM16 WAV, inserts a draft, and discards a late cancelled result', async () => {
-  const originalFetch = globalThis.fetch
-  const originalRecorder = globalThis.MediaRecorder
-  const originalContext = globalThis.AudioContext
-  const originalWindow = globalThis.window
-  const track = new VoiceTrack()
-  const requests = []
-  const closes = []
-  let pending = null
-  class Context {
-    async decodeAudioData() {
-      return { sampleRate: 16_000, length: 4, numberOfChannels: 1, getChannelData: () => Float32Array.from([0.25, -0.25, 0.5, -0.5]) }
-    }
-    async close() { closes.push('closed') }
-  }
-  globalThis.MediaRecorder = VoiceRecorder
-  globalThis.AudioContext = Context
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route, body: JSON.parse(options.body) })
-    if (pending) return pending.promise
-    return jsonResponse({ text: '识别文本' })
-  }
-  VoiceRecorder.instances = []
-  try {
-    const card = await taskCardHarness()
-    globalThis.window.navigator = { mediaDevices: { getUserMedia: async constraints => {
-      assert.equal(constraints.audio.channelCount, 1)
-      track.readyState = 'live'
-      return { getTracks: () => [track], getAudioTracks: () => [track] }
-    } } }
-    globalThis.window.MediaRecorder = VoiceRecorder
-    let nodes = await card.openVoice()
-    assert.equal(VoiceRecorder.instances.length, 1)
-    assert.equal(nodes.filter(node => node.props?.['aria-label'] === '停止录音').length, 1,
-      'the voice control stays mounted through state changes')
-    await stopVoiceWithPointer(nodes)
-    nodes = card.render()
-    assert.equal(card.composer(nodes).props.value, '识别文本')
-    assert.deepEqual(card.actions, [], 'transcription inserts text but never sends it')
-    assert.equal(requests[0].route, '/superagent/api/console/voice/transcribe')
-    const wav = Buffer.from(requests[0].body.audio, 'base64')
-    assert.equal(wav.subarray(0, 4).toString(), 'RIFF')
-    assert.equal(wav.readUInt16LE(22), 1)
-    assert.equal(wav.readUInt32LE(24), 16_000)
-    assert.equal(wav.readUInt16LE(34), 16)
-    assert.equal(track.stops, 1)
-    assert.deepEqual(closes, ['closed'])
-    pending = deferred()
-    nodes = await card.openVoice()
-    const stopping = stopVoiceWithPointer(nodes)
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      await settle()
-      nodes = card.render()
-      if (nodes.some(node => node.props?.['aria-label'] === '取消语音输入')) break
-    }
-    const cancel = nodes.find(node => node.props?.['aria-label'] === '取消语音输入')
-    assert.ok(cancel, textOf(nodes))
-    const pointer = voicePointer()
-    await cancel.props.onPointerDown(pointer)
-    await cancel.props.onPointerUp(pointer)
-    pending.resolve(jsonResponse({ text: '迟到的文本' }))
-    assert.equal(await stopping, null)
-    nodes = card.render()
-    assert.equal(card.composer(nodes).props.value, '识别文本', 'a cancelled late result cannot alter the draft')
-    assert.equal(track.stops, 2)
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-    if (originalRecorder === undefined) delete globalThis.MediaRecorder
-    else globalThis.MediaRecorder = originalRecorder
-    if (originalContext === undefined) delete globalThis.AudioContext
-    else globalThis.AudioContext = originalContext
-    globalThis.window = originalWindow
-  }
-})
-
-test('composer voice explains denied permission, missing devices and unavailable transcription', async () => {
-  const originalFetch = globalThis.fetch
-  const originalRecorder = globalThis.MediaRecorder
-  const originalContext = globalThis.AudioContext
-  const originalWindow = globalThis.window
-  class Context {
-    async decodeAudioData() { return { sampleRate: 16_000, length: 1, numberOfChannels: 1, getChannelData: () => Float32Array.from([0]) } }
-    async close() {}
-  }
-  globalThis.MediaRecorder = VoiceRecorder
-  globalThis.AudioContext = Context
-  VoiceRecorder.instances = []
-  try {
-    const card = await taskCardHarness()
-    let denial = 'NotAllowedError'
-    globalThis.window.navigator = { mediaDevices: { getUserMedia: async () => { throw Object.assign(new Error('denied'), { name: denial, code: 8 }) } } }
-    globalThis.window.MediaRecorder = VoiceRecorder
-    let nodes = await card.openVoice()
-    assert.ok(nodes.some(node => node.props?.className?.includes('dsa-voice-status') && (node.children ?? []).join('').includes('麦克风权限被拒绝')))
-
-    denial = 'NotFoundError'
-    nodes = await card.openVoice()
-    assert.ok(nodes.some(node => node.props?.className?.includes('dsa-voice-status') && (node.children ?? []).join('').includes('未检测到可用的麦克风')))
-
-    globalThis.window.navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [new VoiceTrack()] })
-    globalThis.fetch = async () => jsonResponse({ message: 'remote.speech is unavailable' }, 503)
-    nodes = await card.openVoice()
-    await stopVoiceWithPointer(nodes).catch(() => {})
-    nodes = card.render()
-    assert.ok(nodes.some(node => node.props?.className?.includes('dsa-voice-status') && (node.children ?? []).join('').includes('语音转写服务暂不可用')))
-    assert.equal(card.composer(nodes).props.value, '')
-    assert.deepEqual(card.actions, [])
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-    if (originalRecorder === undefined) delete globalThis.MediaRecorder
-    else globalThis.MediaRecorder = originalRecorder
-    if (originalContext === undefined) delete globalThis.AudioContext
-    else globalThis.AudioContext = originalContext
-    globalThis.window = originalWindow
-  }
-})
-
-test('artifact preview shares an explicit artifact id through POST /shares', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route, method: options.method, body: JSON.parse(options.body) })
-    return jsonResponse({ share: { id: 'share-1' }, token: 'shr_test', url: 'https://example.test/s/shr_test' })
-  }
-  try {
-    const card = await panelHarness({
-      detail: { id: 'run-1', goal: '发布', status: 'completed', parentSessionId: 'chat-a' },
-      preview: { name: 'report.md', kind: 'md', url: '/superagent/api/console/artifact?path=report.md', item: { id: 'artifact-1', href: 'report.md', runId: 'run-1' } },
-      previewText: '# 报告',
-    })
-    let nodes = card.render()
-    const share = [...walkTree({ props: {}, children: nodes })].find(node => node.type === 'button' && node.props?.['aria-label'] === '分享 report.md')
-    assert.ok(share, 'artifact preview has a share button inside the inspector')
-    await share.props.onClick()
-    assert.equal(requests.length, 0, 'sharing a bearer token requires confirmation')
-    nodes = card.render()
-    const confirm = [...walkTree({ props: {}, children: nodes })].find(node => node.type === 'button' && (node.children ?? []).includes('确认分享'))
-    assert.ok(confirm, 'the preview offers an explicit share confirmation')
-    await confirm.props.onClick()
-    assert.deepEqual(requests, [{ route: '/superagent/api/console/shares', method: 'POST',
-      body: { action: 'create', share: { artifactIds: ['artifact-1'], role: 'viewer' } } }])
-    nodes = card.render()
-    assert.ok(nodes.some(node => node.props?.role === 'status' && (node.children ?? []).join('').includes('https://example.test/s/shr_test')))
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
-test('artifact preview opens the original run or continues in a new conversation', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route, method: options.method ?? 'GET' })
-    if (route === '/superagent/api/console/session' && options.method === 'POST') return jsonResponse({ sessionId: 'chat-b', capabilities: { chat: true } })
-    if (route.startsWith('/superagent/api/console/runs/run-1?')) return jsonResponse({ id: 'run-1', goal: '发布', status: 'completed', parentSessionId: 'chat-a' })
-    if (route.startsWith('/superagent/api/console/workbench')) return jsonResponse({ sessionId: 'chat-b', name: '测试工作台', projects: [], runs: [], goals: [], inbox: [] })
-    if (route === '/superagent/api/console/sources') return jsonResponse({ bindings: [], recent: [] })
-    throw new Error(`unexpected route ${route}`)
-  }
-  try {
-    const card = await panelHarness({
-      detail: { id: 'run-1', goal: '发布', status: 'completed', parentSessionId: 'chat-a' },
-      preview: { name: 'report.md', kind: 'md', url: '/superagent/api/console/artifact?path=report.md',
-        item: { id: 'artifact-1', href: 'report.md', runId: 'run-1', ownerSessionId: 'chat-a' } },
-      previewText: '# 报告',
-    })
-    let nodes = card.render()
-    await nodes.find(node => node.type === 'button' && (node.children ?? []).includes('在原任务打开')).props.onClick()
-    assert.equal(card.model().detail.id, 'run-1')
-    assert.ok(requests.some(request => request.route.includes('/runs/run-1?') && request.route.includes('owner=chat-a')))
-    const continued = await panelHarness({
-      routerRevision: -1,
-      detail: { id: 'run-1', goal: '发布', status: 'completed', parentSessionId: 'chat-a' },
-      preview: { name: 'report.md', kind: 'md', url: '/superagent/api/console/artifact?path=report.md',
-        item: { id: 'artifact-1', href: 'report.md', runId: 'run-1', ownerSessionId: 'chat-a' } },
-      previewText: '# 报告',
-    })
-    nodes = continued.render()
-    await nodes.find(node => node.type === 'button' && (node.children ?? []).includes('新对话继续')).props.onClick()
-    assert.equal(continued.model().sessionId, 'chat-b')
-    assert.match(continued.model().uploadInsert, /请基于产物「report.md」继续/)
-    assert.ok(requests.some(request => request.route === '/superagent/api/console/session' && request.method === 'POST'))
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
 test('continueArtifact ignores a delayed session success without cancelling a newer task request', async () => {
   const originalFetch = globalThis.fetch
   const sessionResponse = deferred()
@@ -4391,39 +3080,7 @@ function assertRemovedMenuControls(nodes) {
   }
 }
 
-async function openSearch(card) {
-  let nodes = card.render()
-  if (nodes.some(node => node.props?.className === 'dsa-inspector-drawer')) {
-    const close = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '关闭面板')
-    assert.ok(close, 'a contextual panel exposes its real close control')
-    close.props.onClick()
-    await settle()
-    nodes = card.render()
-  }
-  if (!nodes.some(node => node.props?.id === 'dsa-workbench')) {
-    nodes = await openWorkbench(card)
-  }
-  if (!nodes.some(node => node.props?.['data-rail-search-input'] === 'true')) {
-    const trigger = nodes.find(node => node.type === 'button' && node.props?.['data-rail-search'] === 'true')
-    assert.ok(trigger, 'the rail head exposes one direct search trigger')
-    assert.equal(trigger.props['aria-label'], '搜索任务与交付')
-    assert.equal(trigger.props.title, '搜索任务与交付')
-    trigger.focus?.()
-    trigger.props.onClick()
-    await settle()
-    nodes = card.render()
-  }
-  assert.ok(nodes.some(node => node.type === 'input' && node.props?.type === 'search'
-    && node.props['aria-label'] === '搜索任务与交付' && node.props['data-rail-search-input'] === 'true'),
-  'the top rail row becomes the task/artifact search input')
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'), 'search results render inside the rail')
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
-    'task search never opens a drawer')
-  return nodes
-}
-
 async function openInspectorPanel(card, panel) {
-  await openSearch(card)
   await card.dispatch({ type: 'openMore', panel })
   await settle()
   return card.render()
@@ -4451,421 +3108,13 @@ test('task-context evidence remains reachable without a global menu entry', asyn
   assert.equal(card.model().more.panel, 'evidence')
 })
 
-test('manual automation setup is not exposed in the Rail or inspector search', async () => {
+test('manual automation setup is not exposed as a conversation control', async () => {
   const card = await panelHarness()
-  const nodes = await openSearch(card)
+  const nodes = card.render()
   assert.equal(nodes.some(node => node.props?.['aria-label'] === '自动化规则'), false)
   assertRemovedMenuControls(nodes)
   await card.dispatch({ type: 'openMore', panel: 'automations' })
   assert.equal(card.model().more?.panel ?? null, null)
-})
-
-test('task detail leads with a plain conclusion, actions and deliverables', async () => {
-  const run = {
-    id: 'run-plain', title: 'This run is phase 2 of 3: 核查 trpc/trpc 的 PR 待办 Phase objective: 从现有 GitHub 会话确认账号',
-    goal: 'This run is phase 2 of 3: 核查 trpc/trpc 的 PR 待办 Phase objective',
-    status: 'completed', phaseIndex: 1,
-    phases: [{ id: 'p1', status: 'completed' }, { id: 'p2', status: 'completed' }, { id: 'p3', status: 'completed' }],
-    subtasks: Array.from({ length: 6 }, (_, index) => ({ id: `s${index}`, title: `工作线 ${index + 1}`, status: 'completed' })),
-    output: '# trpc/trpc PR 待核查\n\n**优先处理 [PR #8204](https://github.com/trpc/trpc/pull/8204) 的 CI 失败。**\n\n### 需要处理的事项\n- 登录 GitHub 后重跑 CI\n- 下一步：回复评审意见\n',
-    artifacts: [{ name: '这是一个 Worker 工具链继承验收。请只在指定目录读取输入并生成报告。', href: '/work/a/report.md' }],
-  }
-  const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [], projects: [] } })
-  const nodes = card.render()
-  const detailHead = nodes.find(node => node.props?.className === 'dsa-run-detail-head')
-  const detailCard = nodes.find(node => node.props?.['data-flow-detail'] === 'run')
-  assert.ok(detailCard, 'the run detail renders as an inline conversation card')
-  const heading = [...walkTree(detailCard)].find(node => node.props?.className === 'dsa-flow-detail-copy')
-  assert.ok(heading)
-  assert.ok(textOf(heading).includes('核查 trpc/trpc 的 PR 待办'))
-  assert.equal(textOf(heading).includes('Phase objective'), false)
-  assert.equal([...walkTree(detailHead)].some(node => node.type === 'h2'), false, 'the detail body does not repeat the rail title')
-  assert.ok(textOf(nodes).includes('第 1 步 · 已完成'), 'phase status stays visible in the detail body')
-  assert.ok(textOf(nodes).includes('当前第 2 阶段，共 3 阶段；已完成 3 阶段'))
-  assert.ok(textOf(nodes).includes('结论'))
-  assert.ok(textOf(nodes).includes('优先处理：') && textOf(nodes).includes('PR #8204') && textOf(nodes).includes('CI 失败'))
-  assert.ok(nodes.some(node => node.type === 'a' && node.props?.href === 'https://github.com/trpc/trpc/pull/8204'))
-  assert.ok(textOf(nodes).includes('下一步'))
-  const actionList = nodes.find(node => node.props?.className === 'dsa-run-action-list')
-  assert.equal([...walkTree(actionList)].filter(node => node.type === 'li').length, 2, 'distinct next steps are kept without repeating the conclusion')
-  assert.ok(textOf(nodes).includes('登录 GitHub 后重跑 CI'))
-  assert.ok(textOf(nodes).includes('下一步：回复评审意见'))
-  assert.ok(textOf(nodes).includes('交付文件'))
-  assert.ok(textOf(nodes).includes('核查 trpc/trpc 的 PR 待办报告'))
-  assert.equal(textOf(nodes).includes('这是一个 Worker 工具链继承验收'), false, 'artifact labels summarize prompt-like names')
-  const technical = nodes.find(node => node.props?.className === 'dsa-run-technical')
-  assert.ok(technical)
-  assert.equal(technical.props.open, undefined, 'technical details start collapsed')
-  assert.ok(nodes.some(node => node.type === 'button' && (node.children ?? []).includes('查看任务拆解')))
-})
-
-test('failed runs never claim completion when no report exists', async () => {
-  const card = await panelHarness({ detail: { id: 'run-failed', goal: '失败任务', status: 'failed' }, workbench: { runs: [], goals: [], inbox: [] } })
-  const text = textOf(card.render())
-  assert.ok(text.includes('任务未完成，请查看技术详情。'))
-  assert.equal(text.includes('任务已完成'), false)
-})
-
-test('task detail builds plan preview from run.subtasks and shows blockers, warnings and cost', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  const run = {
-    id: 'run-1', goal: '准备发布', status: 'completed', parentSessionId: 'chat-a', project: '/work/a',
-    subtasks: [
-      { id: 'draft', title: '起草', model: 'test/model', inputTokens: 100, outputTokens: 50, capabilities: ['analysis'] },
-      { id: 'review', title: '复核', model: 'test/model', dependsOn: ['draft'], inputTokens: 80, outputTokens: 40 },
-    ],
-  }
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route, body: JSON.parse(options.body) })
-    return jsonResponse({
-      status: 'blocked', sideEffects: 'none', executionStarted: false,
-      issues: [
-        { severity: 'block', code: 'pricing_missing', message: '缺少模型价格' },
-        { severity: 'warning', code: 'budget_unverified', message: '预算尚未核验' },
-      ],
-      estimate: { modelCalls: 2, tokens: { total: 270 }, cost: { complete: false, totalMicros: null, currency: 'CNY', unpriced: ['test/model'] } },
-      dag: { tasks: [{ id: 'draft', title: '起草' }, { id: 'review', title: '复核', dependsOn: ['draft'] }] },
-    })
-  }
-  try {
-    const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [] } })
-    let nodes = card.render()
-    const preview = nodes.find(node => node.type === 'button' && (node.children ?? []).includes('查看任务拆解'))
-    assert.ok(preview, 'current task detail offers plan preview')
-    await preview.props.onClick()
-    assert.equal(requests[0].route, '/superagent/api/console/plan-preview')
-    assert.equal(requests[0].body.action, 'preview')
-    assert.equal(requests[0].body.workspace, '/work/a')
-    assert.deepEqual(requests[0].body.plan.subtasks.map(task => task.id), ['draft', 'review'])
-    assert.deepEqual(requests[0].body.plan.subtasks[1].dependsOn, ['draft'])
-    assert.equal(requests[0].body.plan.subtasks[0].inputTokens, 100)
-    assert.ok(requests[0].body.capabilities.includes('model.test/model'))
-    nodes = card.render()
-    assert.ok(nodes.some(node => (node.children ?? []).includes('阻塞：缺少模型价格')))
-    assert.ok(nodes.some(node => (node.children ?? []).includes('警告：预算尚未核验')))
-    assert.ok(nodes.some(node => (node.children ?? []).includes('未定价模型：test/model')))
-    assert.ok(nodes.some(node => (node.children ?? []).includes('预计：2 次模型调用 · 270 tokens')))
-    assert.ok(nodes.some(node => (node.children ?? []).includes('状态：blocked')))
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
-test('attention contract: task groups are ordered, accessible, and ungrouped stays collapsed with compact badges', async () => {
-  const waiting = {
-    id: 'goal-waiting', goal: '确认发布范围', title: '确认发布范围', status: 'needs-decision',
-    ownerSessionId: 'chat-a', createdAt: '2026-11-28T01:00:00.000Z', phases: [],
-    attention: [{ id: 'scope', question: '是否包含移动端？', options: ['包含', '不包含'] }],
-  }
-  const running = {
-    id: 'goal-running', goal: '生成发布包', title: '生成发布包', status: 'running',
-    ownerSessionId: 'chat-a', createdAt: '2026-11-28T02:00:00.000Z', phases: [],
-  }
-  const recent = {
-    id: 'goal-recent', goal: '上周发布复盘', title: '上周发布复盘', status: 'completed', pinned: true,
-    ownerSessionId: 'chat-a', createdAt: '2026-11-27T03:00:00.000Z', phases: [],
-  }
-  const ungrouped = {
-    id: 'run-ungrouped', goal: '临时检查构建日志', status: 'paused', parentSessionId: 'chat-a',
-    createdAt: '2026-11-28T04:00:00.000Z', phases: [],
-  }
-  const failed = {
-    id: 'run-failed-badge', goal: '检查模型端点', status: 'failed', parentSessionId: 'chat-a',
-    createdAt: '2026-11-28T05:00:00.000Z', phases: [], error: 'ECONNREFUSED 127.0.0.1:8080',
-  }
-  const card = await panelHarness({
-    selectedGoalId: waiting.id,
-    workbench: {
-      projects: [{ cwd: '/work/a', name: '工作区 A' }],
-      goals: [recent, running, waiting], runs: [ungrouped, failed],
-      inbox: [{ id: 'inbox-unread', kind: 'decision', read: false, item: { id: 'scope', source: { runId: recent.id } } }],
-    },
-  }, { defaultRailOpen: true })
-  const nodes = await openSearch(card)
-  const group = label => nodes.find(node => (node.type === 'section' || node.props?.role === 'region')
-    && node.props?.['aria-label'] === label)
-  const labels = ['待我处理', '后台运行', '全部任务']
-  const groups = labels.map(label => group(label))
-  for (const [index, label] of labels.entries()) {
-    assert.ok(groups[index], `the task list exposes an accessible ${label} group`)
-  }
-  assert.ok(groups[0] && groups[1] && groups[2]
-    && nodes.indexOf(groups[0]) < nodes.indexOf(groups[1]) && nodes.indexOf(groups[1]) < nodes.indexOf(groups[2]),
-  'attention, background work, and recent conversations render in priority order')
-  assert.ok(textOf(groups[0]).includes('上周发布复盘'), 'a completed task with a pending inbox decision is classified as attention')
-
-  const ungroupedDetails = nodes.find(node => node.type === 'details'
-    && [...walkTree(node)].some(child => child.type === 'summary' && textOf(child).includes('未分组')))
-  assert.ok(ungroupedDetails, 'older ungrouped work is available behind a 未分组 disclosure')
-  assert.notEqual(ungroupedDetails.props.open, true, '未分组 starts collapsed')
-  assert.ok(textOf(ungroupedDetails).includes('临时检查构建日志'))
-
-  for (const label of ['置顶', '未读', '错误']) {
-    assert.ok(nodes.some(node => node.props?.['aria-label'] === label), `the list renders a compact ${label} badge`)
-  }
-})
-
-test('attention contract: task rows lead with one next step and one primary action', async () => {
-  const run = {
-    id: 'run-next-step', goal: '生成发布包', status: 'running', parentSessionId: 'chat-a',
-    output: '下一步：核对发布清单。',
-    phases: [
-      { id: 'p1', title: '准备', status: 'completed' },
-      { id: 'p2', title: '打包', status: 'completed' },
-      { id: 'p3', title: '验证', status: 'running' },
-      { id: 'p4', title: '交付', status: 'pending' },
-    ],
-  }
-  const card = await panelHarness({ workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } }, { defaultRailOpen: true })
-  const nodes = await openSearch(card)
-  const row = nodes.find(node => node.props?.className === 'dsa-rowitem dsa-task-row' && textOf(node).includes('生成发布包'))
-  assert.ok(row)
-  assert.match(textOf(row), /下一步：核对发布清单。/, 'the row states one concrete next step before status detail')
-  const actions = [...walkTree(row)].filter(node => node.type === 'button' || node.props?.role === 'button')
-  assert.equal(actions.length, 1, 'a collapsed task row has one primary action')
-  assert.ok(textOf(actions[0]).includes('生成发布包') || actions[0].props?.['aria-label'], 'the primary action has an accessible name')
-  const progress = [...walkTree(row)].find(node => node.props?.['aria-label'] === '2/4 个阶段已完成')
-  assert.ok(progress, 'phase progress remains available as secondary metadata')
-  assert.ok(textOf(row).indexOf('下一步：核对发布清单。') < textOf(row).indexOf('2/4'),
-    'phase progress follows the next-step sentence')
-})
-
-test('attention contract: failed phases offer recovery and loaded-run recheck reloads the bound run', async () => {
-  const failed = {
-    id: 'run-recovery', goal: '修复失败阶段', status: 'failed', parentSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '失败的验证阶段', status: 'failed' }],
-  }
-  const listCard = await panelHarness({ workbench: { goals: [], runs: [failed], inbox: [] } },
-    { defaultRailOpen: true })
-  const row = (await openSearch(listCard)).find(node => node.props?.className === 'dsa-rowitem dsa-task-row')
-  assert.match(textOf(row), /下一步：处理失败阶段/)
-  assert.match(textOf(row), /去处理/)
-
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async route => {
-    requests.push(String(route))
-    return jsonResponse(failed)
-  }
-  try {
-    const detailCard = await panelHarness({ detail: failed, workbench: { goals: [], runs: [failed], inbox: [] } })
-    const alert = detailCard.render().find(node => node.props?.role === 'alert' && node.props?.['data-run-id'] === failed.id)
-    const recheck = [...walkTree(alert)].find(node => node.type === 'button' && textOf(node) === '重新检查')
-    assert.ok(recheck)
-    await recheck.props.onClick()
-    assert.ok(requests.some(route => route.includes('/runs/run-recovery')))
-    assert.equal(detailCard.model().detail.id, failed.id)
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
-test('attention contract: default Home defers task lists to Rail search and never mounts a menu summary', async () => {
-  const waiting = {
-    id: 'goal-home-waiting', goal: '确认发布范围', title: '确认发布范围', status: 'needs-decision',
-    ownerSessionId: 'chat-a', phases: [], attention: [{ id: 'scope', question: '是否包含移动端？', options: ['包含'] }],
-  }
-  const delivered = {
-    id: 'run-home-delivery', goal: '生成发布包', status: 'completed', parentSessionId: 'chat-a', phases: [],
-    artifacts: [{ name: '发布报告', href: '/work/a/release.md' }],
-  }
-  const card = await panelHarness({ workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [waiting], runs: [delivered],
-    inbox: [{ id: 'orphan-decision', kind: 'decision', title: '孤等待办需要确认', item: { id: 'd-orphan', question: '是否继续？' } }],
-  } }, { defaultRailOpen: false })
-  let nodes = card.render()
-  assert.equal(nodes.filter(node => node.props?.id === 'decisionSummary').length, 0)
-  assert.equal(nodes.filter(node => node?.type === 'button' && node.props?.className === 'dsa-task-title').length, 0)
-  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-task-home'), false)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-dispatch-strip'), false)
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-phase-row'), false)
-  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-task-receipt-card')), false)
-  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-brandmark')), false)
-  assert.equal(textOf(nodes).includes('确认发布范围'), false,
-    'task copy waits behind Rail search')
-  assert.equal(nodes.some(node => node.type === 'button' && node.children.includes('发布报告')), false,
-    'another task’s artifact waits behind search')
-  assert.equal(textOf(nodes).includes('孤等待办需要确认'), false, 'other tasks wait behind search')
-
-  const advanced = ['产物库', '仓库知识', '待办中心', '通知设置', '能力与连接', '记忆中心',
-    '屏幕与控制', '费用', '智能体设置', '设备', '分享', '市场', '云端 Worker']
-  for (const label of advanced) assert.equal(nodes.some(node => node.props?.['aria-label'] === label), false)
-  nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-  nodes = card.render()
-  assert.ok(nodes.some(node => String(node.props?.className ?? '').includes('dsa-artifact-item')),
-    'the latest artifact is available in the opt-in workbench, not Home')
-  nodes = await openSearch(card)
-  assert.equal(nodes.filter(node => node.props?.id === 'decisionSummary').length, 0,
-    'search never mounts the removed current-task menu summary')
-  assert.ok(textOf(nodes).includes('确认发布范围'))
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
-  assertRemovedMenuControls(nodes)
-})
-
-test('attention contract: default home defers the latest artifact and loads all artifacts on demand', async () => {
-  const runs = Array.from({ length: 8 }, (_, index) => ({
-    id: `run-home-${index}`, goal: `交付任务 ${index + 1}`, status: 'completed', parentSessionId: 'chat-a',
-    artifacts: [{ name: `报告 ${index + 1}.md`, href: `report-${index + 1}.md` }],
-  }))
-  const card = await panelHarness({ workbench: { goals: [], runs, inbox: [] } }, { defaultRailOpen: false })
-  let nodes = card.render()
-  assert.equal(nodes.filter(node => node.type === 'button' && node.props.className === 'dsa-decision-artifact-name').length, 0)
-  nodes.find(node => node.props?.['aria-label'] === '展开右侧栏').props.onClick()
-  nodes = card.render()
-  const artifacts = nodes.filter(node => String(node.props?.className ?? '').includes('dsa-artifact-item'))
-  assert.equal(artifacts.length, 6, 'the workbench initially shows six latest artifacts')
-  const expand = nodes.find(node => node.type === 'button' && node.children.includes('展开全部'))
-  assert.ok(expand, 'more than six artifacts can be expanded')
-  expand.props.onClick()
-  nodes = card.render()
-  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-artifact-item')).length, 8)
-  nodes = await openSearch(card)
-  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'),
-    'all artifacts remain reachable through search results and task details')
-  assert.equal(nodes.filter(node => node.type === 'button' && node.props.className === 'dsa-decision-artifact-name').length, 0,
-    'search does not mount the removed current-task artifact menu')
-  assertRemovedMenuControls(nodes)
-})
-
-test('attention contract: run detail exposes selection and breadcrumb metadata with collapsed technical info', async () => {
-  const run = {
-    id: 'run-detail-context', title: '生成发布包', goal: '生成发布包', status: 'completed', parentSessionId: 'chat-a',
-    phaseIndex: 1, project: '/work/a',
-    phases: [
-      { id: 'p1', title: '准备发布材料', status: 'completed' },
-      { id: 'p2', title: '打包并验证', status: 'completed' },
-      { id: 'p3', title: '交付发布包', status: 'completed' },
-    ],
-    output: '发布包已生成，验收证据已记录。',
-  }
-  const card = await panelHarness({ detail: run, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } })
-  const nodes = card.render()
-  const detail = nodes.find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  assert.ok(detail)
-  const selected = [...walkTree(detail)].find(node => (node.props?.['aria-current'] === 'page'
-    || node.props?.['data-current'] === true) && textOf(node).includes('生成发布包'))
-  assert.ok(selected, 'the open run is marked as the selected task')
-
-  const breadcrumb = [...walkTree(detail)].find(node => node.type === 'nav'
-    && /面包屑|位置/.test(node.props?.['aria-label'] ?? '')
-    && textOf(node).includes('生成发布包') && textOf(node).includes('打包并验证'))
-  assert.ok(breadcrumb, 'the detail identifies the owning goal and current phase in breadcrumb metadata')
-
-  const technical = [...walkTree(detail)].find(node => node.type === 'details'
-    && [...walkTree(node)].some(child => child.type === 'summary' && /技术详情|运行信息/.test(textOf(child))))
-  assert.ok(technical, 'run detail keeps technical information available')
-  assert.notEqual(technical.props.open, true, 'technical information starts collapsed')
-  assert.ok(textOf(technical).includes('原始目标'))
-})
-
-test('attention contract: run detail keeps acceptance evidence and phase-level recovery outside technical details', async () => {
-  const run = {
-    id: 'run-acceptance', goal: '生成发布包', status: 'partial', parentSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '打包并验证', status: 'completed' }],
-    artifacts: [{ name: '发布包.zip', href: '/work/a/release.zip' }, { name: '验收记录.md', href: '/work/a/acceptance.md' }],
-    acceptance: { checks: [
-      { id: 'check-1', text: '发布包可以解压', source: 'machine', ok: false, detail: '压缩包校验失败' },
-      { id: 'check-2', text: '验收记录完整', source: 'machine', ok: true, detail: '退出码 0' },
-    ] },
-    attention: [{ id: 'review-package', question: '请验收这份发布包。', options: ['accept', 'retry', 'stop'] }],
-  }
-  const card = await panelHarness({ detail: run, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } })
-  const nodes = card.render()
-  const detail = nodes.find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  assert.ok(detail)
-  const table = [...walkTree(detail)].find(node => node.type === 'table')
-  assert.ok(table, 'acceptance is presented as a table rather than hidden technical records')
-  assert.ok([...walkTree(table)].some(node => node.type === 'caption' && textOf(node) === '目标—产物—验收证据'))
-  const headers = [...walkTree(table)].filter(node => node.type === 'th').map(textOf)
-  for (const label of ['目标', '产物', '验收证据']) assert.ok(headers.includes(label), `the acceptance table has a ${label} column`)
-  assert.equal([...walkTree(table)].filter(node => node.type === 'tbody').length, 1)
-  assert.equal([...walkTree(table)].filter(node => node.type === 'tr').length, 3, 'each acceptance check gets one row')
-
-  const accept = [...walkTree(detail)].find(node => node.type === 'button'
-    && /(接受.*(整包|全部)|(整包|全部).*接受)/.test(`${node.props?.['aria-label'] ?? ''} ${textOf(node)}`))
-  assert.ok(accept, 'the package can be accepted as a whole when review attention is open')
-  const retries = [...walkTree(table)].filter(node => node.type === 'button'
-    && textOf(node) === '重试本阶段')
-  assert.equal(retries.length, run.acceptance.checks.length, 'each acceptance row exposes the same phase-level recovery')
-  assert.equal(retries.some(node => /重试此项/.test(textOf(node))), false, 'the UI never promises an unsupported item-level retry')
-  assert.match(textOf(detail), /重试会重新执行本阶段，并保留其他阶段的进度/u, 'the phase-level impact is disclosed before action')
-
-  const technical = [...walkTree(detail)].find(node => node.type === 'details'
-    && [...walkTree(node)].some(child => child.type === 'summary' && /技术详情|运行信息/.test(textOf(child))))
-  assert.ok(technical)
-  assert.equal([...walkTree(technical)].includes(table), false, 'acceptance evidence is not buried in technical details')
-
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route: String(route), body: options.body ? JSON.parse(options.body) : null })
-    if (String(route).endsWith('/answer')) return jsonResponse({})
-    if (String(route).includes('/workbench')) return jsonResponse({ sessionId: 'chat-a', runs: [], goals: [], inbox: [] })
-    return jsonResponse({})
-  }
-  try {
-    await retries[0].props.onClick()
-    const answer = requests.find(request => request.route.endsWith('/answer'))
-    assert.equal(answer.body.answer, 'retry')
-    assert.match(answer.body.note, /发布包可以解压/u, 'the selected check is included as retry context')
-    assert.equal(Object.hasOwn(answer.body, 'checkId'), false, 'the phase-level answer contract does not claim a checkId parameter')
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-  const busyCard = await panelHarness({ detail: run, goalBusy: true, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } })
-  const busyDetail = busyCard.render().find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  const busyTable = [...walkTree(busyDetail)].find(node => node.type === 'table')
-  assert.ok([...walkTree(busyTable)].filter(node => node.type === 'button').every(node => node.props.disabled === true),
-    'acceptance actions must be disabled while an answer request is in flight')
-})
-
-test('attention contract: run errors are bound alerts with plain-language recovery and deduplicated explanations', async () => {
-  const modelError = 'ECONNREFUSED 127.0.0.1:8080'
-  const sandboxError = 'spawn EPERM'
-  const run = {
-    id: 'run-error-contract', goal: '检查模型端点', status: 'failed', parentSessionId: 'chat-a', error: modelError,
-    subtasks: [
-      { index: 1, title: '连接模型', status: 'failed', error: modelError },
-      { index: 2, title: '重试连接', status: 'failed', error: modelError },
-      { index: 3, title: '启动校验进程', status: 'failed', error: sandboxError },
-    ],
-  }
-  const card = await panelHarness({ detail: run, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } })
-  const nodes = card.render()
-  const alert = nodes.find(node => node.props?.role === 'alert' && node.props?.['data-run-id'] === run.id)
-  assert.ok(alert, 'a failed run exposes a role=alert bound to its run id')
-  const primary = disclosedTextOf(alert)
-  assert.match(primary, /模型|接口/, 'the alert explains the failure in user language')
-  assert.match(primary, /未创建任务|未开始|暂时/, 'the alert says what work was not completed')
-  assert.doesNotMatch(primary, /ECONNREFUSED|127\.0\.0\.1|spawn EPERM/, 'raw diagnostics are not the primary explanation')
-
-  const retry = [...walkTree(alert)].find(node => node.type === 'button' && /重新检查|重试|重新运行/.test(textOf(node)))
-  const checkModel = [...walkTree(alert)].find(node => node.type === 'button' && /检查模型/.test(`${node.props?.['aria-label'] ?? ''} ${textOf(node)}`))
-  assert.ok(retry, 'the alert offers retry')
-  assert.equal(checkModel, undefined, 'model settings stay in the Host settings panel instead of a duplicate plugin action')
-
-  const technical = [...walkTree(alert)].find(node => node.type === 'details'
-    && [...walkTree(node)].some(child => child.type === 'summary' && /技术详情|错误详情/.test(textOf(child))))
-  assert.ok(technical, 'raw error details remain available')
-  assert.notEqual(technical.props.open, true, 'error technical details start collapsed')
-  const allText = textOf(alert)
-  assert.equal(allText.split(modelError).length - 1, 1, 'consecutive identical model explanations are deduplicated')
-  assert.equal(allText.split(sandboxError).length - 1, 1, 'a distinct consecutive failure is retained')
 })
 
 test('attention contract: send failures stay bound to one message and merge consecutive retries', async () => {
@@ -4904,15 +3153,8 @@ test('attention contract: send failures stay bound to one message and merge cons
     alerts = nodes.filter(node => node.props?.role === 'alert' && node.props?.['data-message-id'])
     assert.equal(alerts.length, 1, 'consecutive identical send errors merge into one summary')
     assert.equal(alerts[0].props['data-message-id'], id, 'retry keeps the same idempotency identity')
-    nodes = await openSearch(card)
-    assert.equal(nodes.filter(node => node.props?.role === 'alert' && node.props?.['data-message-id']).length, 1,
-      'opening search does not duplicate the send alert')
-    assert.equal(nodes.some(node => node.props?.id === 'decisionSummary'), false,
-      'the rail has no current-task summary that could repeat the send error')
     assert.equal(nodes.filter(node => node.type === 'button' && textOf(node) === '重试').length, 1,
       'there is one authoritative retry action')
-    nodes.find(node => node.props?.['aria-label'] === '退出搜索').props.onClick()
-    nodes = card.render()
     alerts = nodes.filter(node => node.props?.role === 'alert' && node.props?.['data-message-id'])
     const retry = [...walkTree(alerts[0])].find(node => node.type === 'button' && textOf(node) === '重试')
     assert.ok(retry)
@@ -5066,151 +3308,6 @@ test('attention contract: a stale send failure cannot repopulate the error card 
   }
 })
 
-test('attention contract: worker breadcrumb uses the worker phase and recovered errors stay out of alerts', async () => {
-  const run = {
-    id: 'run-worker-phase', goal: '阶段目标', status: 'running', parentSessionId: 'chat-a', phaseIndex: 1,
-    phases: [{ id: 'p1', title: '第一阶段', status: 'completed' }, { id: 'p2', title: '第二阶段', status: 'running' }],
-    subtasks: [{ childId: 'child-1', phaseId: 'p1', title: '第一阶段子任务', status: 'completed', error: 'old recovered error' }],
-  }
-  const card = await panelHarness({
-    detail: run,
-    workerSession: { id: 'child-1', runId: run.id, title: '第一阶段子任务', transcript: { messages: [] } },
-    workbench: { goals: [], runs: [run], inbox: [] },
-  })
-  const detail = card.render().find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  assert.ok(detail)
-  const breadcrumb = [...walkTree(detail)].find(node => node.type === 'nav' && node.props?.['aria-label'] === '面包屑')
-  assert.ok(textOf(breadcrumb).includes('第一阶段'))
-  assert.equal(textOf(breadcrumb).includes('第二阶段'), false)
-  assert.equal([...walkTree(detail)].some(node => node.props?.role === 'alert'), false, 'recovered subtask errors do not raise a current alert')
-  const completedCard = await panelHarness({
-    detail: { ...run, status: 'completed', subtasks: [{ ...run.subtasks[0], status: 'failed', error: 'historical failed subtask' }] },
-    workbench: { goals: [], runs: [run], inbox: [] },
-  })
-  assert.equal(completedCard.render().some(node => node.props?.role === 'alert' && node.props?.['data-run-id'] === run.id), false,
-    'completed runs keep historical subtask errors out of the current alert surface')
-})
-
-test('attention contract: visible task terminology uses the conversation goal phase subtask and delivery vocabulary', async () => {
-  const goal = {
-    id: 'goal-terms', goal: '发布目标', title: '发布目标', status: 'running', ownerSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '准备阶段', status: 'completed' }],
-  }
-  const listCard = await panelHarness({ selectedGoalId: goal.id, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [goal], runs: [], inbox: [],
-  } })
-  const listNodes = listCard.render()
-  assert.equal(disclosedTextOf(listNodes).includes('工作线'), false, 'the task list does not call work 工作线')
-
-  const run = {
-    id: 'run-terms', goal: '发布目标', status: 'running', parentSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '准备阶段', status: 'completed' }, { id: 'p2', title: '交付阶段', status: 'running' }],
-    subtasks: [{ index: 1, title: '生成交付文件', status: 'running', childId: 'child-1' }],
-    artifacts: [{ name: '发布报告.md', href: '/work/a/report.md' }],
-  }
-  const detailCard = await panelHarness({ detail: run, workbench: {
-    projects: [{ cwd: '/work/a', name: '工作区 A' }], goals: [], runs: [run], inbox: [],
-  } })
-  const detailNodes = detailCard.render()
-  const detail = detailNodes.find(node => node.props?.className === 'dsa-workbench-scroll dsa-run-detail')
-  assert.ok(detail)
-  const technical = [...walkTree(detail)].find(node => node.type === 'details'
-    && [...walkTree(node)].some(child => child.type === 'summary' && /技术详情|运行信息/.test(textOf(child))))
-  assert.ok(technical)
-  assert.doesNotMatch(textOf(technical), /工作线/, 'expanded technical copy uses the same user-facing hierarchy')
-  assert.equal(disclosedTextOf(detailNodes).includes('工作线'), false)
-
-  const vocabulary = `${disclosedTextOf(listNodes)} ${textOf(detail)}`
-  for (const term of ['对话', '目标', '阶段', '子任务', '交付文件']) {
-    assert.ok(vocabulary.includes(term), `task UI uses the term ${term}`)
-  }
-})
-
-test('UI assembly: phase runs do not duplicate the goal in navigation or task groups', async () => {
-  const goal = {
-    id: 'goal-one', title: '统一发布目标', goal: '统一发布目标', status: 'running', ownerSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '准备', status: 'completed', runId: 'run-phase' }],
-  }
-  const run = { id: 'run-phase', goalId: goal.id, goal: '阶段执行', status: 'completed', parentSessionId: 'chat-a' }
-  const card = await panelHarness({ workbench: { goals: [goal], runs: [run], inbox: [] } },
-    { defaultRailOpen: true })
-  let nodes = card.render()
-  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-recent-item')).length, 1,
-    `the rail has one entry for the goal and its phase run: ${nodes.filter(node => String(node.props?.className ?? '').includes('dsa-recent-item')).map(textOf).join(' | ')}`)
-  nodes = await openSearch(card)
-  assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-task-row')).length, 1,
-    'the task list has one row for the goal and its phase run')
-})
-
-test('UI assembly: completed tasks stay in recent navigation while task sessions stay out of SessionHome', async () => {
-  const completedRun = { id: 'run-completed', goal: '已完成发布', status: 'completed', parentSessionId: 'chat-a', createdAt: '2026-11-28T08:00:00.000Z' }
-  const unrelatedSession = { sessionId: 'chat-other', title: '独立对话', updatedAt: '2026-11-28T09:00:00.000Z' }
-  const card = await panelHarness({ workbench: {
-    goals: [], runs: [completedRun], sessions: [unrelatedSession, { sessionId: 'chat-a', title: '已完成发布' }], inbox: [],
-  } }, { defaultRailOpen: true })
-  const nodes = card.render()
-  const recentTasks = nodes.find(node => node.type === 'section' && node.props?.['aria-label'] === '最近任务')
-  const recentSessions = nodes.find(node => node.props?.className === 'dsa-session-grid')
-  assert.ok(recentTasks, 'completed tasks have their own navigation bucket')
-  assert.equal([...walkTree(recentTasks)].filter(node => String(node.props?.className ?? '').includes('dsa-recent-item')).length, 1)
-  assert.match(textOf(recentTasks), /已完成发布/u)
-  assert.ok(recentSessions, 'independent sessions remain available')
-  assert.match(textOf(recentSessions), /独立对话/u)
-  assert.doesNotMatch(textOf(recentSessions), /已完成发布/u, 'the task-owned session is available only in task navigation')
-
-  card.setModel({ ...card.model(), messages: [{ id: 'owned-active', role: 'assistant', text: '已完成发布' }] })
-  const activeRecentSessions = card.render().find(node => node.props?.className === 'dsa-session-grid')
-  assert.match(textOf(activeRecentSessions), /独立对话/u)
-  assert.equal([...walkTree(activeRecentSessions)].filter(node => node.props?.['data-session-id'] === 'chat-a').length, 0,
-    'the active task transcript cannot be re-added to SessionHome')
-})
-
-test('UI assembly: empty attention records do not create a false waiting state', async () => {
-  const goal = {
-    id: 'goal-quiet', title: '后台整理', goal: '后台整理', status: 'running', ownerSessionId: 'chat-a', phases: [],
-    attention: [{ id: 'quiet', question: '', options: [] }],
-  }
-  const card = await panelHarness({ workbench: { goals: [goal], runs: [], inbox: [] } },
-    { defaultRailOpen: true })
-  const nodes = await openSearch(card)
-  assert.equal(textOf(nodes).includes('需要处理'), false, 'an empty attention record is not a decision')
-  assert.equal(textOf(nodes).includes('进行中'), true, 'the real running state remains visible')
-})
-
-test('UI assembly: goal acceptance decisions enable the run acceptance actions', async () => {
-  const goal = {
-    id: 'goal-accept', title: '发布包验收', goal: '发布包验收', status: 'needs-decision', ownerSessionId: 'chat-a',
-    phases: [{ id: 'p1', title: '打包', status: 'completed', runId: 'run-accept' }],
-    decisions: [{ id: 'd-accept', kind: 'verification-conflict', phaseId: 'p1', question: '是否接受发布包？', options: ['accept', 'retry'] }],
-  }
-  const run = {
-    id: 'run-accept', goalId: goal.id, goal: '发布包验收', status: 'partial', parentSessionId: 'chat-a', phaseId: 'p1',
-    artifacts: [{ name: '发布包.zip', href: '/work/a/release.zip' }],
-    acceptance: { checks: [{ id: 'c1', text: '压缩包完整', ok: true }] },
-  }
-  const card = await panelHarness({ detail: run, workbench: { goals: [goal], runs: [run], inbox: [] } })
-  const accept = [...walkTree(card.render())].find(node => node.type === 'button' && textOf(node) === '接受整包')
-  assert.ok(accept)
-  assert.notEqual(accept.props.disabled, true, 'a real goal decision keeps acceptance enabled')
-  const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.fetch = async (route, options = {}) => {
-    requests.push({ route: String(route), body: options.body ? JSON.parse(options.body) : null })
-    if (String(route).includes('/workbench')) return jsonResponse({ sessionId: 'chat-a', goals: [goal], runs: [run], inbox: [] })
-    return jsonResponse({})
-  }
-  try {
-    await accept.props.onClick()
-    const answer = requests.find(request => request.route.includes('/goals/goal-accept/answer'))
-    assert.ok(answer, 'acceptance submits through the existing goal decision API')
-    assert.equal(answer.body.answer, 'accept')
-    assert.equal(answer.body.decisionId, 'd-accept')
-  } finally {
-    if (originalFetch === undefined) delete globalThis.fetch
-    else globalThis.fetch = originalFetch
-  }
-})
-
 test('UI assembly: planner failures use Chinese recovery copy', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async route => {
@@ -5240,4 +3337,137 @@ test('UI assembly: long task titles keep a two-line visual contract', async () =
   assert.match(source, /\.dsa-overview-task-title\{[^}]*-webkit-line-clamp:2/u)
   assert.match(source, /\.dsa-task-label > span\{[^}]*-webkit-line-clamp:2/u)
   assert.equal(source.includes('text.length > 72'), true, 'title summarization no longer cuts at 32 characters')
+})
+
+test('the default conversation page shows one title and no rail', async () => {
+  const card = await panelHarness({}, { defaultRailOpen: false })
+  const nodes = card.render()
+  const titles = nodes.filter(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(titles.length, 1, 'the header contains one title only')
+  assert.equal(textOf(titles[0]), '超级智能体')
+  assert.equal(nodes.some(node => node.type === 'aside'), false, 'no rail or drawer is mounted')
+  assert.equal(nodes.some(node => node.props?.['data-rail-search'] === 'true'), false, 'no rail search remains')
+  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-workbench')), false)
+  assert.equal(nodes.some(node => node.type === 'button' && node.props?.['aria-label'] === '展开右侧栏'), false)
+  assert.ok(nodes.some(node => node.type === 'textarea' && node.props?.['aria-label'] === '给超级智能体发消息'),
+    'the composer stays on the page')
+})
+
+test('the empty home shows only the product mark and keeps the composer', async () => {
+  const card = await panelHarness({}, { homeVisible: true })
+  const nodes = card.render()
+  const home = nodes.find(node => node.props?.['data-conversation'] === 'home')
+  assert.ok(home, 'an empty conversation mounts the home surface')
+  const homeNodes = [...walkTree(home)]
+  assert.ok(homeNodes.some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'
+    && /^data:image\/png;base64,/u.test(node.props.src)), 'the product mark is the only artwork')
+  assert.equal(homeNodes.some(node => node.props?.['data-session-card'] === 'true'), false, 'no session cards remain')
+  assert.equal(homeNodes.some(node => node.props?.className === 'dsa-home-hint'), false, 'no hint line remains')
+  assert.equal(homeNodes.some(node => node.type === 'h1' || node.type === 'h2' || node.type === 'p'), false,
+    'no greeting text remains')
+  assert.ok(nodes.some(node => node.type === 'textarea'), 'the composer remains')
+})
+
+test('pending decisions render one compact block and dispatch the chosen action', async () => {
+  const decision = { id: 'd-1', kind: 'verification-conflict', phaseId: 'p1', question: '是否接受发布包？',
+    summary: '发布包已生成，需要你确认。', options: ['accept', 'retry'] }
+  const goal = { id: 'goal-d', goal: '发布验收', title: '发布验收', status: 'needs-decision',
+    ownerSessionId: 'chat-a', phases: [], decisions: [decision] }
+  const card = await panelHarness({ messages: [{ id: 'm-decision', role: 'user', text: '发布', at: 1 }],
+    workbench: { goals: [goal], runs: [], inbox: [] } }, { homeVisible: false })
+  const nodes = card.render()
+  const blocks = nodes.filter(node => node.props?.className === 'dsa-pending')
+  assert.equal(blocks.length, 1, 'one compact pending block holds every pending item')
+  assert.equal(blocks[0].props['aria-label'], '需要你处理')
+  const item = [...walkTree(blocks[0])].find(node => node.props?.['data-pending-kind'] === 'decision')
+  assert.ok(item, 'the decision renders one pending item')
+  const text = [...walkTree(item)].find(node => node.props?.className === 'dsa-pending-text')
+  assert.match(textOf(text), /发布包已生成/u)
+  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-flow-notice')), false)
+
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (route, options = {}) => {
+    requests.push({ route: String(route), body: options.body ? JSON.parse(options.body) : null })
+    if (String(route).includes('/workbench')) {
+      return jsonResponse({ sessionId: 'chat-a', goals: [goal], runs: [], inbox: [] })
+    }
+    return jsonResponse({})
+  }
+  try {
+    const retry = [...walkTree(item)].find(node => node.type === 'button' && textOf(node) === '换做法重试')
+    assert.ok(retry, 'the decision offers its option buttons')
+    await retry.props.onClick()
+    const answer = requests.find(request => request.route.includes('/goals/goal-d/retry'))
+    assert.ok(answer, 'the decision acts through the goal action API')
+    assert.equal(new URL(answer.route, 'http://local').searchParams.get('owner'), 'chat-a')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('approvals render one compact pending item and dispatch the decision', async () => {
+  const approval = { id: 'appr-1', toolName: 'write_file', callArguments: '{"path":"report.md"}', ownerSessionId: 'chat-a' }
+  const card = await panelHarness({ messages: [{ id: 'm-approval', role: 'assistant', text: '需要授权', at: 1 }],
+    approvals: [approval] }, { homeVisible: false })
+  const nodes = card.render()
+  const blocks = nodes.filter(node => node.props?.className === 'dsa-pending')
+  assert.equal(blocks.length, 1)
+  const item = [...walkTree(blocks[0])].find(node => node.props?.['data-pending-kind'] === 'approval')
+  assert.ok(item, 'the approval renders one pending item')
+  const labels = [...walkTree(item)].filter(node => node.type === 'button').map(textOf)
+  assert.ok(labels.includes('拒绝') && labels.includes('允许一次'))
+
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (route, options = {}) => {
+    requests.push({ route: String(route), body: options.body ? JSON.parse(options.body) : null })
+    if (String(route).includes('/workbench')) {
+      return jsonResponse({ sessionId: 'chat-a', goals: [], runs: [], inbox: [] })
+    }
+    return jsonResponse({})
+  }
+  try {
+    const allow = [...walkTree(item)].find(node => node.type === 'button' && textOf(node) === '允许一次')
+    await allow.props.onClick()
+    const decide = requests.find(request => request.route.endsWith('/approval'))
+    assert.ok(decide, 'the approval posts through the approval API')
+    assert.deepEqual(decide.body, { id: 'appr-1', decision: 'allow' })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('conversation chrome omits reply, read and time divider furniture', async () => {
+  const card = await panelHarness({ messages: [
+    { id: 'chrome-user', role: 'user', text: '检查发布', readAt: 2, at: 1 },
+    { id: 'chrome-assistant', role: 'assistant', text: '已检查发布。', at: 2 },
+  ] }, { homeVisible: false })
+  const nodes = card.render()
+  assert.ok([...walkTree(nodes)].some(node => node.props?.className === 'dsa-assistant-bubble'))
+  assert.equal(nodes.some(node => node.type === 'button' && textOf(node).includes('回复')), false,
+    'assistant messages have no reply button')
+  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-read-receipt')), false,
+    'user messages have no read receipt')
+  assert.equal(textOf(nodes).includes('已读'), false)
+  assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-time-divider')), false)
+  for (const className of ['dsa-flow-card', 'dsa-flow-detail', 'dsa-flow-notice']) {
+    assert.equal(nodes.some(node => String(node.props?.className ?? '').includes(className)), false,
+      `${className} is gone from the conversation`)
+  }
+})
+
+test('the header title follows the first user message and truncates it', async () => {
+  const long = '这是一个很长的首条用户消息，需要在标题处截断到三十个字符以内显示'
+  const card = await panelHarness({ messages: [
+    { id: 'title-assistant', role: 'assistant', text: '先说话的是助手', at: 1 },
+    { id: 'title-user', role: 'user', text: long, at: 2 },
+  ] }, { homeVisible: false })
+  const title = card.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(title), long.normalize('NFKC').trim().slice(0, 30),
+    'the header uses the first user message, truncated to 30 characters')
+
+  const empty = await panelHarness({}, { homeVisible: true })
+  const fallback = empty.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(fallback), '超级智能体')
 })

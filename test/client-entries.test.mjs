@@ -112,7 +112,7 @@ test('the compact rail removes duplicate actions and global directories', () => 
   assert.ok(source.includes("tabIndex: -1, ref: rootRef"), 'the shell root remains the last-resort focus fallback')
   assert.ok(source.includes("id: 'decisionSummary'"), 'the default view mounts one authoritative decision summary')
   assert.ok(source.includes('function TaskList') && source.includes('dsa-rail-search-input'), 'task history opens from the inline rail search')
-  assert.ok(source.includes('restoreDrawerFocus(trigger, rootRef.current'), 'closing the inspector restores its trigger before considering the root')
+  assert.ok(source.includes("querySelector('.dsa-main')?.focus?.({ preventScroll: true })"), 'closing the inspector returns focus to the conversation')
   assert.doesNotMatch(source, /if \(event\.key === 'Escape'\) \{\s*event\.preventDefault\(\)\s*props\.onClose\(\)/u,
     'the narrow Rail lets Escape reach the layered close handler')
   assert.ok(source.includes("event.key === 'Tab' && drawer"), 'drawer keyboard focus is trapped while open')
@@ -125,7 +125,7 @@ test('the compact rail removes duplicate actions and global directories', () => 
   assert.ok(!source.includes('插入批量清单'))
   assert.ok(!source.includes('contextMode'))
   assert.ok(source.includes('.dsa-composer .dsa-input:focus-visible{outline:none}'), 'the composer overrides the host focus box')
-  assert.ok(source.includes("className: 'dsa-read-receipt'") && source.includes("'已读'"), 'user messages expose a read receipt')
+  assert.equal(source.includes("className: 'dsa-read-receipt'"), false, 'user messages no longer expose a read receipt')
   assert.equal(source.includes('已送达'), false, 'assistant messages never show a delivery receipt')
   assert.match(source, /\.dsa-msg\{padding:0\}/)
   assert.match(source, /\.dsa-user\{[^}]*margin-bottom:8px/)
@@ -155,7 +155,7 @@ test('the panel previews artifacts and renders attention', () => {
   assert.ok(source.includes('download=1'), 'artifacts can be downloaded')
   assert.ok(source.includes('artifactsOf'), 'run reports are parsed into artifact rows')
   assert.ok(source.includes('run.attention'), 'runs expose the questions waiting for a person')
-  assert.ok(source.includes("type: 'artifact'") && source.includes('previewBusy'), 'clicking an artifact previews it in place')
+  assert.ok(source.includes('openWorkbenchArtifact') && source.includes('previewBusy'), 'clicking an artifact previews it in place')
   assert.ok(source.includes("sandbox: ''"), 'HTML previews run inside a sandboxed frame')
 })
 
