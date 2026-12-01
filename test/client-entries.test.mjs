@@ -33,7 +33,10 @@ test('the client exposes only DSH 超级智能体 branding', () => {
 })
 
 test('the client uses Host icons and the native composer geometry only', () => {
-  assert.ok(source.includes('IconPluginPinwheelOutlineRegular'), 'the sidebar uses the Host default plugin icon')
+  assert.match(source, /const ENTRY_ICON = 'data:image\/png;base64,[A-Za-z0-9+/=]+'/u,
+    'the sidebar entry inlines the product artwork')
+  assert.equal(source.includes('IconPluginPinwheelOutlineRegular'), false,
+    'the entry no longer falls back to a Host lookalike glyph')
   assert.ok(source.includes('IconSearchOutlineRegular'), 'search uses the Host default icon')
   assert.equal(source.includes('function Glyph'), false, 'no custom SVG glyph factory remains')
   assert.doesNotMatch(source, /h\('svg'|<svg/iu, 'the client draws no custom SVG icons')
@@ -41,6 +44,11 @@ test('the client uses Host icons and the native composer geometry only', () => {
   assert.ok(source.includes('width:28px;height:28px'), 'the native tool control is 28px')
   assert.ok(source.includes('width:34px;height:34px'), 'the native send control is 34px')
   assert.ok(source.includes('var(--dsw-alias-button-info-fill)'), 'the native send control uses the Host info-fill token')
+  assert.ok(source.includes('.dsa-workbench{animation:dsa-rail-in'), 'opening the rail animates its own column')
+  assert.ok(source.includes('@keyframes dsa-rail-in{0%{opacity:0;transform:translate(49px)}}'),
+    'the rail-in keyframes match the DSH conversation sidebar')
+  assert.doesNotMatch(source, /\.dsa-root:has\(\.dsa-body\[data-rail=open\]\) \.dsa-header\{min-height:44px;height:44px\}/u,
+    'opening the rail no longer squeezes the main header to 44px')
 })
 
 test('every public page uses DSH 超级智能体 for visible branding and titles', async () => {
@@ -95,7 +103,8 @@ test('the compact rail removes duplicate actions and global directories', () => 
   assert.ok(source.includes('function DispatchStrip') && source.includes('.dsa-dispatch-strip{display:flex'), 'multiple dispatched sessions use a card strip')
   assert.ok(source.includes('flex-wrap:wrap') && source.includes('overflow:visible') && source.includes('flex:0 1 236px'), 'narrow dispatch cards wrap instead of scrolling')
   assert.ok(source.includes('.dsa-workbench-tab[aria-selected=true]{border-bottom-color:'), 'the active tab indicator stays at the bottom')
-  assert.ok(source.includes('.dsa-root:has(.dsa-body[data-rail=open]) .dsa-header{min-height:44px;height:44px}'), 'desktop rail keeps the compact 44px header')
+  assert.equal(source.includes('.dsa-root:has(.dsa-body[data-rail=open]) .dsa-header{min-height:44px;height:44px}'), false,
+    'opening the rail leaves the main header height untouched')
   assert.ok(source.includes('grid-template-columns:224px minmax(0,1fr) 348px'), 'the desktop workbench keeps a fixed third column')
   assert.ok(source.includes('.dsa-workbench{grid-column:3;grid-row:1;border-left:1px solid var(--dsh-ws-line-soft)'), 'one workbench divider separates the third column')
   assert.doesNotMatch(source, /\.dsa-root:has\(\.dsa-body\[data-rail=open\]\)::after/u, 'the rail does not draw a second root divider')

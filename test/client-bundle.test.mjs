@@ -331,8 +331,10 @@ test('the main panel renders its own loading seat, without a frame', async () =>
 
   const row = registered.find(entry => entry.props.name === 'sidebar.panellist')
   const icon = row.component({ size: 16, active: true })
-  assert.equal(icon.type.name, 'IconPluginPinwheelOutlineRegular')
-  assert.equal(icon.props.size, 16)
+  assert.equal(icon.type, 'img')
+  assert.match(icon.props.src, /^data:image\/png;base64,/u)
+  assert.equal(icon.props.width, 16)
+  assert.equal(icon.props.height, 16)
 })
 
 test('memo/forwardRef host components are not mistaken for missing exports', async () => {

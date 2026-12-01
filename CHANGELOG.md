@@ -8,6 +8,12 @@ along with the next code release. A doc-only version leaves `lib/` and `bin/`
 byte-identical to the version before it, and the pinned install line in the
 README is updated to the version being released.
 
+## 0.27.5 — 2026-12-01
+
+- 侧栏入口与产品图标改用原始插画：侧栏那一行的图标直接内联产品原图（data URI，无额外请求），不再用 Host 的默认插件图形代替。
+- 右栏展开时顶栏不再被压成 44px，右上角的侧栏按钮位置完全不动。
+- 右栏打开动画改用 DSH 普通会话侧栏的 rail-in：0.15s ease-in-out，淡入并左移 49px 落位；`prefers-reduced-motion` 下关闭动画。
+
 ## 0.27.4 — 2026-12-01
 
 - 收口修复：汇总/验收子代理改为只读，避免在汇总阶段把交付文件写进主工作区。
