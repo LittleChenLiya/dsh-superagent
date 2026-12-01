@@ -105,7 +105,6 @@
     "docs/images/*.png",
     "CHANGELOG.md",
     "README.md",
-    "README.en.md",
     "README.zh.md",
     "lib/agent-profiles.js",
     "lib/brief-scheduler.js",
