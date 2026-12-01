@@ -8,6 +8,12 @@ along with the next code release. A doc-only version leaves `lib/` and `bin/`
 byte-identical to the version before it, and the pinned install line in the
 README is updated to the version being released.
 
+## 0.27.4 — 2026-12-01
+
+- 收口修复：汇总/验收子代理改为只读，避免在汇总阶段把交付文件写进主工作区。
+- 合并改为按分支路径交集判断：主目录里无关的未提交文件不再阻塞合并；只有真正相交的脏文件才跳过对应分支；内容与分支一致的未跟踪文件视为本次产物。
+- 新增自动工作区策略：声明文件域互不重叠且无冲突脏文件时同目录直写并行（无 worktree、无合并）；域重叠、未声明或脏路径相交时才用 worktree 隔离，非 git 无法证明不重叠时串行。模式选择不弹询问，决策写入 run.workspace。
+
 ## 0.27.3 — 2026-12-01
 
 - 右侧栏的搜索按钮恢复可用：顶栏与右栏在同一段高度上重叠，顶栏把整条 44px 空带子的指针事件也一起接走了，点右栏顶部的搜索图标会落在顶栏上。顶栏现在不接收指针事件，只保留自己的按钮可点。

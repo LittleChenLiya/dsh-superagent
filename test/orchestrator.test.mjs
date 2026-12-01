@@ -32,6 +32,9 @@ const BASE_CONFIG = {
   resultCapBytes: 32 * 1024,
   maxModelCallsPerRun: 0,
   maxTokensPerRun: 0,
+  // Unit tests stay in a shared directory; the auto policy has its own tests
+  // that opt in explicitly, so no test touches the real repository.
+  workspaceIsolation: false,
 }
 
 function memoryStore({ ownerHost = null } = {}) {
@@ -2213,7 +2216,8 @@ test('an independent reviewer must pass a planned deliverable before completion'
       },
     })
     const run = await orchestrator.start({
-      goal: 'write the answer', parentSessionId: parent.id, parent,
+      goal: 'write the answer', parentSessionId: 'review-parent',
+      parent: { id: 'review-parent', session: { header: { cwd: root } } },
       goalMode: {
         acceptance: [{ id: 'answer', text: 'out.txt contains the verified answer', check: { type: 'file', path: 'out.txt' } }],
         cwd: root,
@@ -2394,8 +2398,9 @@ test('a declared deliverable must exist before the subtask counts as completed',
     const missing = makeSpawner(async spec => (
       spec.label === '超级智能体-规划' ? completed(plan) : completed('I think I wrote it')
     ))
+    const parentAtRoot = { id: 'deliverable-parent', session: { header: { cwd: root } } }
     const first = orchestratorWith({ spawner: missing, config: { attempts: 1, workspaceRoot: root } })
-    const run = await first.orchestrator.start({ goal: 'write out.txt', parentSessionId: parent.id, parent })
+    const run = await first.orchestrator.start({ goal: 'write out.txt', parentSessionId: parentAtRoot.id, parent: parentAtRoot })
     const failed = await first.orchestrator.status(run.id, 5)
     assert.equal(failed.status, 'failed')
     assert.match(failed.subtasks[0].error, /declared deliverable "out\.txt" is missing/)
@@ -2406,7 +2411,7 @@ test('a declared deliverable must exist before the subtask counts as completed',
       return completed('wrote out.txt')
     })
     const second = orchestratorWith({ spawner: present, config: { attempts: 1, workspaceRoot: root } })
-    const ok = await second.orchestrator.start({ goal: 'write out.txt', parentSessionId: parent.id, parent })
+    const ok = await second.orchestrator.start({ goal: 'write out.txt', parentSessionId: parentAtRoot.id, parent: parentAtRoot })
     const finished = await second.orchestrator.status(ok.id, 5)
     assert.equal(finished.status, 'completed')
     assert.match(finished.report, /wrote out\.txt/)
@@ -2905,6 +2910,9 @@ function fakeWorkspace({ probe, mergeOutcomes = null, harvestStatus = 'committed
     async probe() {
       return probe ?? { ok: true, base: '/repo', reason: null }
     },
+    async status() {
+      return { ok: true, base: '/repo', entries: [], reason: null }
+    },
     async prepare({ runId, index }) {
       const dir = `/state/workspaces/${runId}/w${index}`
       prepared.push({ runId, index, dir })
@@ -3002,18 +3010,53 @@ test('a board cancellation during workspace preparation prevents the later spawn
   assert.equal(spawner.calls.length, 0, 'preparation finishing after cancel must not dispatch a worker')
 })
 
-test('workspace isolation is off by default and leaves the worker prompt alone', async () => {
-  const spawner = twoTaskSpawner()
-  const { orchestrator } = orchestratorWith({ spawner })
+test('auto runs disjoint declared outputs directly in the workspace without a worktree', async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-shared-'))
+  try {
+    const spawner = makeSpawner(async spec => {
+      if (spec.label === '超级智能体-规划') {
+        return completed(JSON.stringify({
+          subtasks: [
+            { title: 'A', prompt: 'do A', deliverables: [{ path: 'release/a.txt' }] },
+            { title: 'B', prompt: 'do B', deliverables: [{ path: 'release/b.txt' }] },
+          ],
+        }))
+      }
+      const file = spec.label.endsWith('-1') ? 'release/a.txt' : 'release/b.txt'
+      await fsp.mkdir(path.join(root, 'release'), { recursive: true })
+      await fsp.writeFile(path.join(root, file), 'done\n', 'utf8')
+      return completed('done')
+    })
+    const workspace = fakeWorkspace()
+    const withRoot = { id: 'shared-parent', session: { header: { cwd: root } } }
+    const { orchestrator } = orchestratorWith({ spawner, workspace, config: { workspaceIsolation: 'auto' } })
 
-  const run = await orchestrator.start({ goal: 'shared dir', parentSessionId: parent.id, parent })
+    const run = await orchestrator.start({ goal: 'shared dir', parentSessionId: withRoot.id, parent: withRoot })
+    const finished = await orchestrator.status(run.id, 10)
+
+    assert.equal(finished.status, 'completed')
+    assert.equal(finished.workspace.mode, 'shared')
+    assert.equal(finished.workspace.serial, false)
+    assert.equal(workspace.prepared.length, 0, 'disjoint outputs do not need a checkout')
+    for (const call of spawner.calls.filter(call => call.label !== '超级智能体-规划')) {
+      assert.doesNotMatch(call.prompt, /隔离工作目录/)
+    }
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('auto isolates when the plan does not declare disjoint output paths', async () => {
+  const spawner = twoTaskSpawner()
+  const workspace = fakeWorkspace()
+  const { orchestrator } = orchestratorWith({ spawner, workspace, config: { workspaceIsolation: 'auto' } })
+
+  const run = await orchestrator.start({ goal: 'unknown outputs', parentSessionId: parent.id, parent })
   const finished = await orchestrator.status(run.id, 10)
 
   assert.equal(finished.status, 'completed')
-  assert.equal(finished.workspace, undefined)
-  for (const call of spawner.calls.filter(call => call.label !== '超级智能体-规划')) {
-    assert.doesNotMatch(call.prompt, /隔离工作目录/)
-  }
+  assert.equal(finished.workspace.mode, 'git-worktree')
+  assert.equal(workspace.prepared.length, 2)
 })
 
 test('isolation on names each worker directory in its prompt and merges the branch back', async () => {
@@ -3135,11 +3178,11 @@ test("workspaceBase: 'config' still isolates against the configured repository",
   }
 })
 
-test('a dirty checkout leaves a real run partial and names the branch to merge', async () => {
+test('a dirty checkout inside the worker output leaves a real run partial and names the branch', async () => {
   const session = await makeRepo()
-  // The exact state of run 20261115T131322-d464: the main checkout has local
-  // edits, so git refuses the merge and the deliverable stays in the worktree.
-  await fsp.writeFile(path.join(session, 'notes.txt'), 'local edit\n', 'utf8')
+  // The main checkout has a local edit in the exact file the worker delivers,
+  // so merging would mix the user's bytes with the worker's.
+  await fsp.writeFile(path.join(session, 'a.txt'), 'local edit\n', 'utf8')
   const withCwd = { id: 'session-cwd', session: { header: { cwd: session } } }
   try {
     const { orchestrator } = orchestratorWith({
@@ -3155,8 +3198,9 @@ test('a dirty checkout leaves a real run partial and names the branch to merge',
     const item = (finished.attention?.items ?? []).find(entry => entry.source === 'workspace-merge')
     assert.ok(item, 'the unmerged branch must be explained in the inbox')
     assert.match(item.question, /stash push -u -m superagent-before-merge/)
-    // The file is not where the user would look, and the run no longer pretends it is.
-    await assert.rejects(fsp.stat(path.join(session, 'a.txt')))
+    // The user's edit stays exactly where they left it; the delivered version
+    // remains on the kept branch.
+    assert.equal(await fsp.readFile(path.join(session, 'a.txt'), 'utf8'), 'local edit\n')
     assert.equal(await fsp.readFile(path.join(finished.workspace.merges[0].dir, 'a.txt'), 'utf8'), 'delivered\n')
   } finally {
     await fsp.rm(session, { recursive: true, force: true })

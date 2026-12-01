@@ -356,8 +356,11 @@ test('auto isolation probes the selected plain project instead of trusting the g
   const finished = await createStore(host.stateDir).read(runId)
 
   assert.equal(finished.status, 'completed')
-  assert.equal(finished.workspace.mode, 'unavailable')
-  assert.match(finished.workspace.reason, /not a git working tree/)
+  // Auto no longer reports "unavailable": it records the shared decision and
+  // its reasons, then serializes because the plain-project outputs are unknown.
+  assert.equal(finished.workspace.mode, 'shared')
+  assert.equal(finished.workspace.serial, true)
+  assert.match(finished.workspace.reasons.join(' '), /not a git working tree/)
   assert.equal(finished.limits.maxParallel, 1)
   assert.equal(peak, 1, `plain-project workers peaked at ${peak} concurrent writers`)
 })

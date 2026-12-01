@@ -212,7 +212,7 @@ test('a conflicting edit is exposed with its files and the main checkout is rest
   assert.equal(await fsp.readFile(path.join(work.dir, 'notes.txt'), 'utf8'), 'line one worker\nline two\n')
 })
 
-test('an uncommitted main checkout holds the merge instead of mixing edits', async () => {
+test('an unrelated uncommitted file does not block a clean merge', async () => {
   const repo = await makeRepo()
   const manager = managerFor(repo)
   const work = await manager.prepare({ runId: 'run-f', index: 1 })
@@ -221,10 +221,43 @@ test('an uncommitted main checkout holds the merge instead of mixing edits', asy
 
   await fsp.writeFile(path.join(repo, 'uncommitted.txt'), 'local\n', 'utf8')
   const outcomes = await manager.mergeAll([{ index: 1, dir: work.dir, branch: work.branch }])
+  assert.equal(outcomes[0].status, 'merged')
+  assert.equal(await fsp.readFile(path.join(repo, 'notes.txt'), 'utf8'), 'worker\n')
+  // The unrelated local file is exactly as the user left it.
+  assert.equal(await fsp.readFile(path.join(repo, 'uncommitted.txt'), 'utf8'), 'local\n')
+})
+
+test('an uncommitted edit inside a worker output holds that branch', async () => {
+  const repo = await makeRepo()
+  const manager = managerFor(repo)
+  const work = await manager.prepare({ runId: 'run-g', index: 1 })
+  await fsp.writeFile(path.join(work.dir, 'notes.txt'), 'worker\n', 'utf8')
+  await manager.harvest({ dir: work.dir, branch: work.branch, index: 1 })
+
+  // The user is editing the same file the branch changes; merging would mix
+  // their bytes with the worker's, so this branch stays unmerged.
+  await fsp.writeFile(path.join(repo, 'notes.txt'), 'local edit\n', 'utf8')
+  const outcomes = await manager.mergeAll([{ index: 1, dir: work.dir, branch: work.branch }])
   assert.equal(outcomes[0].status, 'skipped')
-  assert.match(outcomes[0].detail, /uncommitted changes/)
-  assert.equal(await fsp.readFile(path.join(repo, 'notes.txt'), 'utf8'), 'line one\nline two\n')
+  assert.deepEqual(outcomes[0].files, ['notes.txt'])
+  assert.match(outcomes[0].detail, /local changes in notes\.txt/)
+  assert.equal(await fsp.readFile(path.join(repo, 'notes.txt'), 'utf8'), 'local edit\n')
   assert.equal(await fsp.readFile(path.join(work.dir, 'notes.txt'), 'utf8'), 'worker\n')
+})
+
+test('an untracked file identical to the branch is treated as this run’s output', async () => {
+  const repo = await makeRepo()
+  const manager = managerFor(repo)
+  const work = await manager.prepare({ runId: 'run-h', index: 1 })
+  await fsp.writeFile(path.join(work.dir, 'fresh.txt'), 'same bytes\n', 'utf8')
+  await manager.harvest({ dir: work.dir, branch: work.branch, index: 1 })
+
+  // A previous attempt (or a host projection) already left the same bytes in
+  // the shared checkout. They are run-owned, not a user edit.
+  await fsp.writeFile(path.join(repo, 'fresh.txt'), 'same bytes\n', 'utf8')
+  const outcomes = await manager.mergeAll([{ index: 1, dir: work.dir, branch: work.branch }])
+  assert.equal(outcomes[0].status, 'merged')
+  assert.equal(await fsp.readFile(path.join(repo, 'fresh.txt'), 'utf8'), 'same bytes\n')
 })
 
 test('describeWorkspace turns merge outcomes into lines a user can act on', () => {
