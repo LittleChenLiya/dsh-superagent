@@ -1,3 +1,5 @@
+中文 | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
+
 # dsh-superagent 欢迎大家发issue提建议
 
 复杂任务交给超级智能体，它拆成几条并行的任务线，分派给不同会话同时推进。手头已经有能接手的会话就直接接着往下做，不再另开一个；各条线的结果回到超级智能体里汇总成一份。
@@ -37,12 +39,12 @@
 
 ## 安装
 
-桌面端：侧边栏 **插件** → **Add plugin** → 输入 `@xiangyixie/dsh-superagent@0.27.2`，装完重启 DSH。
+桌面端：侧边栏 **插件** → **Add plugin** → 输入 `@xiangyixie/dsh-superagent@0.27.3`，装完重启 DSH。
 
 命令行：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.2
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.3
 ```
 
 命令行装完同样要重启 DSH。
