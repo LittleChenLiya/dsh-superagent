@@ -4,6 +4,8 @@
 
 Una persona puede seguir de tres a cinco sesiones a la vez. Pasado ese punto, te conviertes en el planificador: quién lleva qué parte, por dónde va, qué línea espera tu respuesta, dónde quedó el entregable. Cambiar de ventana, volver a explicar el contexto, reenviar el error a otra sesión y, al final, unir los resultados a mano.
 
+Yo llevo muchas sesiones a la vez: unas diseñan experimentos y descargan datos para un paper, una hace tareas de Xuexitong y DingTalk, varias avanzan en un juego, otra tramita un PR. El progreso se queda en el contexto de cada una y ninguna sabe que las demás existen. Así que las atiendo una por una: mando el siguiente prompt, busco qué sesión hizo antes tal tarea, reparto el trabajo y gestiono las sesiones: crear, archivar, borrar.
+
 dsh-superagent se hace cargo de esa capa. Le das un objetivo en una frase: lo divide en líneas de tarea paralelas y las reparte entre sesiones. El progreso de cada línea, los entregables y lo que pidas a mitad de camino vuelven a una sola conversación. Al terminar, tienes un resumen. Solo se detiene cuando la decisión es tuya.
 
 Antes de repartir el trabajo lee la ontología del repositorio (módulos, puntos de entrada, dependencias, convenciones), así que sabe dónde tocar. No tienes que explicar el proyecto cada vez.

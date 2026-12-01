@@ -4,6 +4,8 @@
 
 One person can keep track of about three to five sessions at once. Past that, you become the scheduler: who is on which piece, how far it has got, which line is waiting on your reply, where the artifact landed. Switch windows, re-explain the context, relay the error message, then stitch the results together yourself.
 
+I run a lot of sessions myself: some are designing experiments and downloading data for a paper, one is doing coursework on Xuexitong and DingTalk, a few are pushing game development, one is handling a PR. Each session keeps its progress in its own context and none of them knows the others exist. So I handle them one by one: send the next prompt, dig up which session did a task earlier, hand out the work, and manage the sessions themselves — create, archive, delete.
+
 dsh-superagent takes over that layer. Give it one goal. It splits the work into parallel task lines and hands them to sessions. Each line's progress, artifacts, and the requirements you add mid-run come back to one conversation. When it finishes, you get one summary. It stops only when a decision is yours.
 
 Before dispatching, it reads the repository ontology (modules, entry points, dependencies, conventions), so it knows where the work goes. You do not re-explain the project each time.
