@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply, deterministicSubtasks, inject, name, parseAutomationText } from '../lib/index.js'
+import { acquireFileLock } from '../lib/lock.js'
 
 /** A promise that resolves when `open()` is called, with no polling. */
 function gate() {
@@ -780,6 +781,7 @@ test('a legacy independent multi-phase goal is migrated into one named session p
   const created = []
   const prompted = []
   let createAttempts = 0
+  let releaseGoalLock = null
   const sessionController = {
     list: async () => ({ items: [...sessions.values()].map(item => ({
       ...item,
@@ -813,7 +815,13 @@ test('a legacy independent multi-phase goal is migrated into one named session p
   try {
     apply(ctx, { stateDir, consoleRoot, consolePort: 0, notifyOnComplete: false })
     sessionReady = true
+    releaseGoalLock = await acquireFileLock(path.join(stateDir, 'goals', 'g-legacy-batch.lock'), { staleMs: 60000, retries: 20 })
+    assert.ok(releaseGoalLock)
     await serviceListener('sessionController')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(createAttempts, 0, 'migration must wait for the goal lock before creating sessions')
+    await releaseGoalLock()
+    releaseGoalLock = null
     for (let attempt = 0; attempt < 1000 && (created.length < 2 || prompted.length < 2); attempt++) {
       await new Promise(resolve => setTimeout(resolve, 10))
     }
@@ -833,6 +841,7 @@ test('a legacy independent multi-phase goal is migrated into one named session p
       assert.equal(run.origin.aggregateOwnerSessionId, 'session-old')
     }
   } finally {
+    if (releaseGoalLock) await releaseGoalLock()
     for (const dispose of disposers.reverse()) if (typeof dispose === 'function') {
       try { await dispose() } catch {}
     }
@@ -1752,4 +1761,82 @@ test('a missing imported module is named with the fix, not swallowed', async () 
   const other = explainLoadError(new Error('boom'), 'C:\\pkg')
   assert.match(other, /failed to load: boom/)
   assert.match(other, /keeps its other tools/)
+})
+
+test('dependent deliverable phases still receive four distinct sessions', async () => {
+  const stateDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'superagent-dependent-sessions-'))
+  const consoleRoot = path.join(stateDir, 'console-root')
+  await fsp.mkdir(consoleRoot)
+  await fsp.mkdir(path.join(stateDir, 'goals'))
+  await fsp.mkdir(path.join(stateDir, 'runs'))
+  const phases = [
+    { id: 'p1', title: '报名页', status: 'completed', dependsOn: [], runIds: ['run-p1'] },
+    { id: 'p2', title: '测试', status: 'completed', dependsOn: ['p1'], runIds: ['run-p2'] },
+    { id: 'p3', title: '文档', status: 'completed', dependsOn: ['p1'], runIds: ['run-p3'] },
+    { id: 'p4', title: '发布回执', status: 'completed', dependsOn: ['p2'], runIds: ['run-p4'] },
+  ]
+  await fsp.writeFile(path.join(stateDir, 'goals', 'g-dependent-sessions.json'), JSON.stringify({
+    id: 'g-dependent-sessions', goal: '四个交付物', title: '四个交付物', status: 'partial',
+    ownerSessionId: 'session-old', consoleOwned: true, cwd: consoleRoot, autoResume: false, phases,
+    createdAt: '2026-11-28T00:14:25.180Z', updatedAt: '2026-11-28T00:20:00.000Z',
+  }))
+  for (const phase of phases) {
+    await fsp.writeFile(path.join(stateDir, 'runs', `${phase.runIds[0]}.json`), JSON.stringify({
+      id: phase.runIds[0], status: 'completed', goal: phase.title, parentSessionId: 'session-old',
+      origin: { kind: 'long-goal', goalId: 'g-dependent-sessions', phaseId: phase.id },
+      createdAt: '2026-11-28T00:14:25.180Z', finishedAt: '2026-11-28T00:20:00.000Z', subtasks: [], rounds: [],
+    }))
+  }
+  const sessions = new Map([['session-old', { sessionId: 'session-old', title: null, cwd: consoleRoot }]])
+  const created = []
+  const prompted = []
+  const sessionController = {
+    list: async () => ({ items: [...sessions.values()].map(item => ({
+      ...item, projections: { values: { sessionTitle: item.title } },
+    })) }),
+    create: async options => {
+      created.push(options)
+      sessions.set(options.sessionId, { sessionId: options.sessionId, title: null, cwd: options.cwd })
+      return { sessionId: options.sessionId }
+    },
+    rename: async ({ sessionId, title }) => { sessions.get(sessionId).title = title },
+    prompt: async options => { prompted.push(options) },
+    follow: async function* () {},
+  }
+  const disposers = []
+  let sessionReady = false
+  let serviceListener = null
+  const ctx = {
+    tools: { register: () => {} },
+    effect: execute => { disposers.push(execute()) },
+    on: (event, listener) => {
+      if (event === 'internal/service') serviceListener = listener
+      return () => {}
+    },
+    get: service => service === 'sessionController' && sessionReady ? sessionController : undefined,
+  }
+  try {
+    apply(ctx, { stateDir, consoleRoot, consolePort: 0, notifyOnComplete: false })
+    sessionReady = true
+    await serviceListener('sessionController')
+    for (let attempt = 0; attempt < 1000 && (created.length < 3 || prompted.length < 3); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const goal = JSON.parse(await fsp.readFile(path.join(stateDir, 'goals', 'g-dependent-sessions.json'), 'utf8'))
+    assert.deepEqual(Object.keys(goal.phaseSessionIds).sort(), ['p1', 'p2', 'p3', 'p4'])
+    assert.equal(new Set(Object.values(goal.phaseSessionIds)).size, 4)
+    assert.equal(created.length, 3)
+    assert.equal(prompted.length, 3)
+    for (const phase of phases) {
+      const run = JSON.parse(await fsp.readFile(path.join(stateDir, 'runs', `${phase.runIds[0]}.json`), 'utf8'))
+      assert.equal(run.parentSessionId, goal.phaseSessionIds[phase.id])
+      assert.equal(run.origin.aggregateOwnerSessionId, 'session-old')
+    }
+  } finally {
+    for (const dispose of disposers.reverse()) if (typeof dispose === 'function') {
+      try { await dispose() } catch {}
+    }
+    await fsp.rm(stateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
 })

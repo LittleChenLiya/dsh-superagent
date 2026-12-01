@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Superagent 控制台</title>
+<title>DSH 超级智能体控制台</title>
 <script>
   /* The shell decides the palette: it reports its own theme (its body carries
      `data-ds-dark-theme`), and the OS scheme is the fallback. This runs before
@@ -243,7 +243,7 @@
   .tool pre { max-width: 520px; max-height: 180px; overflow: auto; margin: 6px 0 0; font: 11px/1.5 var(--mono); white-space: pre-wrap; }
   .tool .targs {
     max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    color: var(--faint); font-size: 10.5px;
+    color: var(--faint); font-size: 11px;
   }
   .tool.err { border-color: color-mix(in srgb, var(--red) 40%, transparent); }
   .tool .err-mark { color: var(--red); }
@@ -252,10 +252,9 @@
   .empty .orb {
     width: 58px; height: 58px; margin: 0 auto 18px; border-radius: 18px;
     display: grid; place-items: center;
-    background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 14%, transparent));
+    background: var(--panel-2);
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     color: var(--accent); font-size: 24px; font-weight: 800;
-    box-shadow: 0 18px 50px color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .empty h1 { margin: 0 0 8px; font-size: 23px; letter-spacing: -.02em; }
   .empty p { margin: 0 auto 18px; max-width: 460px; color: var(--muted); }
@@ -313,12 +312,12 @@
   .tool-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; max-height: 132px; overflow-y: auto; }
   .tool-name {
     padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line);
-    background: var(--panel-2); color: var(--muted); font: 10.5px var(--mono);
+    background: var(--panel-2); color: var(--muted); font: 11px var(--mono);
   }
   .tool-name.on { border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--green); }
   .status-pill {
     flex: none; padding: 2px 7px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--muted); font-size: 10.5px; white-space: nowrap;
+    border: 1px solid var(--line); color: var(--muted); font-size: 11px; white-space: nowrap;
   }
   .status-pill.running { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 32%, transparent); background: var(--amber-soft); }
   .status-pill.completed { color: var(--green); border-color: color-mix(in srgb, var(--green) 32%, transparent); background: color-mix(in srgb, var(--green) 7%, transparent); }
@@ -330,7 +329,7 @@
     border: 1px solid color-mix(in srgb, var(--amber) 36%, transparent); background: var(--amber-soft);
   }
   .attention-card .kicker {
-    color: var(--amber); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--amber); font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
   }
   .attention-card p { margin: 5px 0 0; color: var(--amber); font-size: 12px; line-height: 1.55; white-space: pre-wrap; }
   .attention-card .reason { color: var(--faint); font-size: 11px; }
@@ -339,7 +338,7 @@
     border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: var(--amber-soft);
   }
   .approval-card .kicker {
-    color: var(--amber); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--amber); font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
   }
   .approval-card .what { margin-top: 6px; color: var(--amber); font-size: 11.5px; }
   .approval-card .what b { color: var(--amber); font-weight: 600; }
@@ -383,7 +382,7 @@
     background: var(--input-bg); color: var(--text);
     font: 11px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
   }
-  .approval-card .call .note { margin: 5px 0 0; color: var(--faint); font-size: 10.5px; }
+  .approval-card .call .note { margin: 5px 0 0; color: var(--faint); font-size: 11px; }
   .approval-card .expiry { margin-top: 6px; color: var(--faint); font-size: 11px; }
   .approval-card .expiry.soon { color: var(--amber); }
   .approval-card .expiry.over { color: var(--red); }
@@ -411,7 +410,7 @@
     background: var(--panel-2);
   }
   .env-bar[hidden] { display: none; }
-  .env-title { color: var(--faint); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+  .env-title { color: var(--faint); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
   .env-items { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
   .env-item {
     display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
@@ -424,7 +423,7 @@
   .env-item.ok .dot { background: var(--green); }
   .env-item.bad { border-color: color-mix(in srgb, var(--amber) 34%, transparent); color: var(--amber); background: var(--amber-soft); }
   .env-item.bad .dot { background: var(--amber); }
-  .env-item .env-action { color: var(--accent); font-size: 10.5px; }
+  .env-item .env-action { color: var(--accent); font-size: 11px; }
   .env-item .env-value { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .env-item.bad .env-value { color: var(--faint); }
   .btn.tiny { height: 24px; padding: 0 9px; font-size: 11px; }
@@ -432,7 +431,7 @@
   #wizardDialog { width: min(720px, calc(100vw - 32px)); }
   .wiz-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line-soft); }
   .wiz-head h2 { margin: 2px 0 0; font-size: 16px; }
-  .wiz-head .kicker { color: var(--accent); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .wiz-head .kicker { color: var(--accent); font: 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
   .wiz-head button { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
   .wiz-steps { display: flex; gap: 6px; padding: 12px 18px 0; }
   .wiz-step {
@@ -473,7 +472,7 @@
   .wiz-note { color: var(--faint); font-size: 11px; line-height: 1.6; }
   .wiz-badge {
     display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--faint); font-size: 10.5px;
+    border: 1px solid var(--line); color: var(--faint); font-size: 11px;
   }
   .wiz-badge.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); background: color-mix(in srgb, var(--green) 7%, transparent); }
   .wiz-badge.bad { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 30%, transparent); background: var(--amber-soft); }
@@ -524,7 +523,7 @@
   .wiz-task .detail { margin-top: 2px; color: var(--faint); font-size: 11px; word-break: break-word; }
   .wiz-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
   .wiz-stat { padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line-soft); background: var(--bg); }
-  .wiz-stat .k { color: var(--faint); font-size: 10.5px; }
+  .wiz-stat .k { color: var(--faint); font-size: 11px; }
   .wiz-stat .v { margin-top: 2px; color: var(--text); font: 13px var(--mono); word-break: break-all; }
   .wiz-file {
     margin-top: 10px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--line);
@@ -563,7 +562,7 @@
   }
   .notice-panel[hidden] { display: none; }
   .notice-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 8px; }
-  .notice-head .kicker { color: var(--accent); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .notice-head .kicker { color: var(--accent); font: 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
   .notice-list { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
   .notice-item {
     display: flex; gap: 8px; align-items: flex-start; padding: 8px 9px; border-radius: 9px;
@@ -673,12 +672,12 @@
   .lane-goal { font-size: 12.5px; font-weight: 600; line-height: 1.45; word-break: break-word; }
   .lane-now { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--muted); font-size: 11px; }
   .lane-now .spark { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); animation: blink 1.1s infinite; }
-  .lane-now .lane-tool { color: var(--faint); font-family: var(--mono); font-size: 10.5px; }
-  .lane-time { flex: none; padding-top: 1px; color: var(--faint); font: 10.5px var(--mono); white-space: nowrap; }
+  .lane-now .lane-tool { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+  .lane-time { flex: none; padding-top: 1px; color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
   .lane-stop {
     flex: none; height: 22px; padding: 0 9px; border-radius: 999px; cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); background: color-mix(in srgb, var(--red) 6%, transparent);
-    color: var(--red); font-size: 10.5px;
+    color: var(--red); font-size: 11px;
   }
   .lane-stop:hover { background: color-mix(in srgb, var(--red) 13%, transparent); }
   .lane-stop:disabled { opacity: .55; cursor: default; }
@@ -690,7 +689,7 @@
   .step.running .sdot { background: var(--amber); animation: blink 1.1s infinite; }
   .step.failed { color: var(--red); }
   .step.failed .sdot { background: var(--red); }
-  .lane-progress-text { margin-top: 5px; color: var(--faint); font-size: 10.5px; }
+  .lane-progress-text { margin-top: 5px; color: var(--faint); font-size: 11px; }
 
   /* ---- schedule rail: one square card per conversation, steps on tap ---- */
   .sched-rail {
@@ -716,11 +715,11 @@
   }
   .rail-strip-text {
     writing-mode: vertical-rl; letter-spacing: .18em;
-    color: var(--muted); font-size: 10.5px;
+    color: var(--muted); font-size: 11px;
   }
   .rail-count {
     min-width: 18px; padding: 1px 4px; border-radius: 9px; text-align: center;
-    background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); font-size: 10px;
+    background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); font-size: 11px;
   }
   .rail-count[hidden] { display: none; }
   .rail-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -729,7 +728,7 @@
     border-bottom: 1px solid var(--line-soft);
   }
   .rail-head strong { font-size: 12px; }
-  .rail-facts { color: var(--faint); font-size: 10.5px; }
+  .rail-facts { color: var(--faint); font-size: 11px; }
   .rail-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 20px 20px; }
   .rail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .rail-card {
@@ -751,21 +750,21 @@
   .rail-dot.failed { background: var(--red); }
   .rail-state {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    color: var(--muted); font-size: 10px;
+    color: var(--muted); font-size: 11px;
   }
-  .rail-when { margin-left: auto; flex: none; color: var(--faint); font: 9.5px var(--mono); }
+  .rail-when { margin-left: auto; flex: none; color: var(--faint); font: 11px var(--mono); }
   .rail-title {
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     color: var(--text); font-size: 11.5px; line-height: 1.35; word-break: break-word;
   }
   .rail-now {
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    color: var(--amber); font-size: 9.5px;
+    color: var(--amber); font-size: 11px;
   }
   .rail-now.idle { color: var(--faint); }
   .rail-meta {
     margin-top: auto; display: flex; flex-wrap: wrap; gap: 1px 6px;
-    color: var(--faint); font-size: 9.5px; line-height: 1.4;
+    color: var(--faint); font-size: 11px; line-height: 1.4;
   }
   .rail-meta b { color: var(--muted); font-weight: 600; }
   .rail-empty { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.6; }
@@ -778,7 +777,7 @@
   .rail-detail-title {
     margin: 0 0 4px; font-size: 12.5px; line-height: 1.4; word-break: break-word;
   }
-  .rail-detail-facts { color: var(--faint); font-size: 10.5px; line-height: 1.55; }
+  .rail-detail-facts { color: var(--faint); font-size: 11px; line-height: 1.55; }
   .rail-run {
     margin-bottom: 8px; padding: 8px 9px; border-radius: 9px;
     border: 1px solid var(--line-soft); background: var(--bg);
@@ -789,13 +788,13 @@
     flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     color: var(--muted); font-size: 11px;
   }
-  .rail-elapsed { flex: none; color: var(--faint); font: 9.5px var(--mono); white-space: nowrap; }
+  .rail-elapsed { flex: none; color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
   .rail-steps { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
-  .rail-steps .step { font-size: 10.5px; }
+  .rail-steps .step { font-size: 11px; }
   .rail-step-text { min-width: 0; word-break: break-word; }
   .rail-step-note { color: var(--faint); }
-  .rail-step-dur { flex: none; margin-left: auto; color: var(--faint); font: 9.5px var(--mono); white-space: nowrap; }
-  .rail-note { margin: 0 0 8px; color: var(--faint); font-size: 10.5px; }
+  .rail-step-dur { flex: none; margin-left: auto; color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
+  .rail-note { margin: 0 0 8px; color: var(--faint); font-size: 11px; }
   /* Wide screens give the rail its own column; narrow ones overlay it below. */
   @media (min-width: 721px) {
     body.rail-open .stage { padding-right: 338px; }
@@ -816,7 +815,7 @@
     font-size: 11.5px; font-family: inherit; text-align: left; cursor: pointer;
   }
   .artifact:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .artifact .ak { color: var(--faint); font: 10px var(--mono); }
+  .artifact .ak { color: var(--faint); font: 11px var(--mono); }
   .artifact .an { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sum-run { margin-top: 8px; }
   .sum-run-title { color: var(--muted); font-size: 11.5px; margin-bottom: 4px; }
@@ -837,7 +836,7 @@
   @keyframes slideIn { from { transform: translateX(16px); opacity: .4; } to { transform: none; opacity: 1; } }
   .drawer-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line-soft); }
   .drawer-head h2 { margin: 2px 0 0; font-size: 14px; }
-  .drawer-head .kicker { color: var(--accent); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .drawer-head .kicker { color: var(--accent); font: 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
   .drawer-close { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
   .drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 24px; }
   .adv-sec { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
@@ -852,7 +851,7 @@
   .adv-runs { display: flex; flex-direction: column; gap: 8px; }
   .adv-run { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line-soft); background: var(--bg); }
   .adv-run .t { color: var(--muted); font-size: 11.5px; margin-bottom: 3px; word-break: break-word; }
-  .adv-run .m { color: var(--faint); font: 10.5px var(--mono); word-break: break-all; }
+  .adv-run .m { color: var(--faint); font: 11px var(--mono); word-break: break-all; }
   .adv-run .btn { margin-top: 7px; }
   .hist-item {
     display: block; width: 100%; margin-bottom: 10px; padding: 10px 11px;
@@ -862,7 +861,7 @@
   .hist-item:hover { border-color: var(--line-strong); }
   .hist-item.current { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--panel-2); cursor: default; }
   .hist-state + .hist-state { margin-left: 6px; }
-  .hist-top { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 10.5px; }
+  .hist-top { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 11px; }
   .hist-state { margin-left: auto; }
   .hist-text { margin-top: 4px; font-size: 12px; line-height: 1.55; word-break: break-word; }
 
@@ -957,6 +956,33 @@
   }
   *::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
   * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rail-group { display: grid; gap: 6px; margin-top: 10px; }
+  .rail-group:first-child { margin-top: 0; }
+  .rail-group > h3 { margin: 0 0 2px; color: var(--faint); font-size: 11px; line-height: 16px; font-weight: 500; }
+  .rail-group .rail-grid { grid-template-columns: 1fr; }
+  .rail-group .rail-card { aspect-ratio: auto; min-height: 92px; }
+  .rail-card[aria-current="page"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .rail-breadcrumb { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 6px; color: var(--faint); font-size: 11px; line-height: 16px; }
+  .rail-detail-body { display: grid; gap: 8px; }
+  .rail-detail-body details { color: var(--muted); font-size: 11px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  :root[data-theme='dark'] {
+    --bg: #101011; --panel: #171718; --panel-2: #1d1d1f;
+    --line: #2a2a2c; --line-soft: #222224; --line-strong: #3a3a3f;
+    --text: #ededed; --muted: #a0a0a3; --faint: #717175;
+    --accent: #5b9dff; --accent-ink: #101011; --amber: #d9a441;
+    --amber-soft: rgba(217,164,65,.12); --red: #ff6b6b; --green: #52c41a;
+    --blue: #5b9dff; --violet: #a78bfa; --hover: #242426; --active: #2d2d31;
+    --primary-bg: #f0f0f2; --primary-fg: #171719; --input-bg: #202022;
+    --card-bg: #1d1d1f; --scroll-thumb: #343438; --scroll-thumb-hover: #48484d;
+    --toast-bg: #242427; --toast-fg: #ededed;
+  }
+  .topbar { min-height: 44px; height: 44px; padding-inline: 12px; }
+  .mark { background: #262629; color: #ededed; box-shadow: inset 0 0 0 1px #353538; }
+  .composer-box { border-radius: 18px; background: #202022; }
+  .msg.user .bubble { background: #262628; border-color: #303033; }
+  .msg.assistant .bubble { background: transparent; border-color: transparent; padding-inline: 0; }
 </style>
 </head>
 <body>
@@ -964,7 +990,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="mark">S</div>
-      <div><strong>Superagent</strong><span>控制台</span></div>
+      <div><strong>DSH 超级智能体</strong><span>控制台</span></div>
     </div>
     <div class="topbar-mid">
       <span id="modeBadge" class="badge"><span class="pulse"></span><span id="modeText">连接中</span></span>
@@ -972,7 +998,7 @@
     </div>
     <div class="topbar-actions">
       <span id="conn" class="conn"><i></i><span id="connText">连接中</span></span>
-      <button id="stopAll" class="btn danger" type="button" hidden title="停止当前会话的后台任务线；当前对话生成请使用“停止当前生成”">停止全部任务线</button>
+      <button id="stopAll" class="btn danger" type="button" hidden title="停止当前会话的后台目标；当前对话生成请使用“停止当前生成”">停止全部目标</button>
       <button id="noticeOpen" class="btn notice-btn" type="button" hidden>提醒<span id="noticeCount" class="count">0</span></button>
       <button id="newChatTop" class="btn" type="button" disabled>新对话</button>
       <button id="historyOpen" class="btn" type="button">历史</button>
@@ -990,7 +1016,7 @@
     <section class="panel chat" aria-label="对话">
       <div class="chat-head">
         <div>
-          <h1>Superagent</h1>
+          <h1>超级智能体</h1>
           <p>说一句要做什么；它自己决定一步做完还是拆开并行，跑完在这里汇总</p>
         </div>
         <div class="chat-head-actions">
@@ -1062,7 +1088,7 @@
       <div id="toolList" class="tool-list"></div>
     </section>
     <section class="adv-sec">
-      <h3>任务线细节</h3>
+      <h3>目标细节</h3>
       <div id="advRuns" class="adv-runs"></div>
     </section>
   </div>
@@ -1071,7 +1097,7 @@
 <div id="gate" class="gate" hidden>
   <form id="gateForm" class="gate-card">
     <div class="mark">S</div>
-    <h1>连接 Superagent 控制台</h1>
+    <h1>连接 超级智能体 控制台</h1>
     <p>token 在宿主状态目录的 <code>console.json</code> 里，每次启动都会换。控制台只监听 127.0.0.1。</p>
     <label for="tokenInput">token</label>
     <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 token">
@@ -1393,7 +1419,7 @@
   function messageElement(message) {
     const article = el('article', `msg ${message.role}${message.pending ? ' pending' : ''}${message.failed ? ' failed' : ''}`)
     article.dataset.id = message.id
-    const who = el('div', 'who', message.role === 'user' ? '你' : 'Superagent')
+    const who = el('div', 'who', message.role === 'user' ? '你' : '超级智能体')
     const bubble = el('div', 'bubble')
     const text = el('div', 'text')
     renderText(text, message.text, message.streaming)
@@ -1647,7 +1673,7 @@
     const out = []
     for (const run of Array.isArray(STATE.runs) ? STATE.runs : []) {
       if (!run || typeof run.id !== 'string') continue
-      const goal = String(run.goal || '这条任务线').replace(/\s+/g, ' ').slice(0, 64)
+      const goal = String(run.goal || '这条目标').replace(/\s+/g, ' ').slice(0, 64)
       const question = Array.isArray(run.attention) && run.attention.length > 0 ? run.attention[0] : null
       if (question) {
         out.push({
@@ -1695,7 +1721,7 @@
     noticeCountEl.textContent = unread > 99 ? '99+' : String(unread)
     noticeOpenEl.classList.toggle('has-unread', unread > 0)
     noticeOpenEl.title = unread > 0 ? `${unread} 条没看过的提醒` : '提醒'
-    const base = 'Superagent 控制台'
+    const base = '超级智能体 控制台'
     document.title = unread > 0 ? `(${unread}) ${base}` : base
     if (!noticePanelEl.hidden) renderNoticeList()
   }
@@ -1967,7 +1993,7 @@
   }
 
   function railFactsLine(facts) {
-    const parts = [`${facts.rows.length} 条任务线`]
+    const parts = [`${facts.rows.length} 条目标`]
     if (facts.running.length > 0) parts.push(`并行 ${facts.running.length}${facts.cap > 0 ? `/${facts.cap}` : ''}`)
     if (facts.waiting.length > 0) parts.push(`等前一步 ${facts.waiting.length}`)
     if (facts.queued.length > 0) parts.push(`排队 ${facts.queued.length}`)
@@ -1989,7 +2015,7 @@
       const queue = queued.queue || {}
       return queue.position ? `排第 ${queue.position}${queue.of ? ` / ${queue.of}` : ''}` : '排队，等前面的跑完'
     }
-    if (facts.rows.length === 0) return session.running ? '这一轮刚开始' : '还没有任务线'
+    if (facts.rows.length === 0) return session.running ? '这一轮刚开始' : '还没有目标'
     if (status.kind === 'done') return '这一轮已结束'
     if (status.kind === 'failed') return '没走通，点开看步骤'
     return '没有在跑的'
@@ -2038,7 +2064,7 @@
     const box = el('div', 'rail-run')
     const head = el('div', 'rail-run-head')
     head.append(el('span', `status-pill ${statusClass(run.status)}`, laneStatusText(run)))
-    const goal = el('span', 'rail-run-goal', run.goal || '这条任务线')
+    const goal = el('span', 'rail-run-goal', run.goal || '这条目标')
     goal.title = run.goal || ''
     head.append(goal)
     head.append(railClock(run))
@@ -2047,7 +2073,7 @@
     const steps = Array.isArray(run.subtasks) ? run.subtasks : []
     if (steps.length === 0) {
       box.append(el('p', 'rail-note', run.status === 'queued'
-        ? '等前面的任务线跑完再开始'
+        ? '等前面的目标跑完再开始'
         : run.status === 'planning' ? '拆步骤中，还没有步骤时间' : '还没有步骤记录'))
       return box
     }
@@ -2075,16 +2101,23 @@
     wrap.append(back)
 
     const head = el('div', 'rail-detail-head')
+    const breadcrumb = el('nav', 'rail-breadcrumb')
+    breadcrumb.setAttribute('aria-label', '面包屑')
+    breadcrumb.append(el('span', '', '对话'), el('span', '', '目标'), el('span', '', railTitleOf(session)))
+    head.append(breadcrumb)
     head.append(el('div', 'rail-detail-title', railTitleOf(session)))
-    head.append(el('div', 'rail-detail-facts', [
+    const factsDetails = el('details', 'rail-detail-body')
+    factsDetails.append(el('summary', '', '运行信息'))
+    factsDetails.append(el('div', 'rail-detail-facts', [
       status.text, railFactsLine(facts), `更新 ${timeLabel(session.updatedAt) || '—'}`,
     ].join(' · ')))
+    head.append(factsDetails)
     wrap.append(head)
 
     if (facts.rows.length === 0) {
       wrap.append(el('p', 'rail-empty', session.running
-        ? '这一轮刚开始，还没有任务线记录。'
-        : '这个会话还没有任务线。'))
+        ? '这一轮刚开始，还没有目标记录。'
+        : '这个会话还没有目标。'))
       return wrap
     }
     for (const run of [...facts.rows].reverse()) wrap.append(railRun(run))
@@ -2096,6 +2129,7 @@
     const status = railStatusOf(session, facts)
     const card = el('button', `rail-card k-${status.kind}${session.sessionId === STATE.sessionId ? ' current' : ''}`)
     card.type = 'button'
+    card.setAttribute('aria-current', session.sessionId === STATE.railDetail ? 'page' : 'false')
 
     const top = el('div', 'rail-card-top')
     top.append(el('span', `rail-dot ${status.dot}`.trim()))
@@ -2172,9 +2206,24 @@
   }
 
   function railGridOf(sessions) {
-    const grid = el('div', 'rail-grid')
-    for (const session of sessions) grid.append(railCard(session))
-    return grid
+    const wrap = el('div', 'rail-groups')
+    const groups = [
+      ['待我处理', session => ['attention', 'approval'].includes(railStatusOf(session, railFactsOf(session)).kind)],
+      ['后台运行', session => ['running', 'queued'].includes(railStatusOf(session, railFactsOf(session)).kind)],
+      ['最近会话', session => !['attention', 'approval', 'running', 'queued'].includes(railStatusOf(session, railFactsOf(session)).kind)],
+    ]
+    for (const [label, predicate] of groups) {
+      const items = sessions.filter(predicate)
+      if (!items.length) continue
+      const section = el('section', 'rail-group')
+      section.setAttribute('aria-label', label)
+      section.append(el('h3', '', label))
+      const grid = el('div', 'rail-grid')
+      for (const session of items) grid.append(railCard(session))
+      section.append(grid)
+      wrap.append(section)
+    }
+    return wrap
   }
 
   /** Elapsed clocks inside the open card detail keep ticking between polls. */
@@ -2239,7 +2288,7 @@
     stopCurrentEl.textContent = STATE.stopCurrentBusy ? '停止中…' : STATE.stopCurrentRequested ? '已请求停止' : '停止当前生成'
     stopAllEl.hidden = active.length === 0
     stopAllEl.disabled = STATE.mode !== 'chat' || active.length === 0 || STATE.stopAllBusy
-    stopAllEl.textContent = STATE.stopAllBusy ? '停止中…' : '停止全部任务线'
+    stopAllEl.textContent = STATE.stopAllBusy ? '停止中…' : '停止全部目标'
   }
 
   async function stopCurrentGeneration() {
@@ -2272,7 +2321,7 @@
     } catch (error) {
       STATE.cancelRequested.delete(runId)
       renderLanes()
-      pushToast(`无法停止这条任务线：${messageOf(error)}`, 'err')
+      pushToast(`无法停止这条目标：${messageOf(error)}`, 'err')
     }
   }
 
@@ -2288,13 +2337,13 @@
         await api(`/api/console/runs/${encodeURIComponent(run.id)}/cancel`, { method: 'POST' })
       } catch (error) {
         STATE.cancelRequested.delete(run.id)
-        pushToast(`有任务线没停下来：${messageOf(error)}`, 'err')
+        pushToast(`有目标没停下来：${messageOf(error)}`, 'err')
       }
     }
     STATE.stopAllBusy = false
     renderLanes()
     syncStopControls()
-    pushToast('已请求停止全部后台任务线。', 'ok')
+    pushToast('已请求停止全部后台目标。', 'ok')
   }
 
   function stepLabel(subtask) {
@@ -2304,7 +2353,7 @@
   function currentAction(run) {
     const subtasks = Array.isArray(run.subtasks) ? run.subtasks : []
     if (STATE.cancelRequested.has(run.id) && !isTerminal(run.status)) return '已请求停止，等宿主确认'
-    if (run.status === 'queued') return '排队，等前面的任务线跑完'
+    if (run.status === 'queued') return '排队，等前面的目标跑完'
     if (run.status === 'planning') return '拆分步骤中'
     if (run.status === 'aggregating') return '汇总各步骤的结果'
     if (run.status === 'completed') return '已交付，产物见汇总'
@@ -2617,7 +2666,7 @@
       const done = runs.every(run => isTerminal(run.status))
       const head = el('div', `lane-group-head${done ? ' done' : ''}`)
       head.append(el('span', 'dot'))
-      head.append(el('span', '', done ? `这一轮完成 · ${runs.length} 条任务线` : `进行中 · ${runs.length} 条任务线`))
+      head.append(el('span', '', done ? `这一轮完成 · ${runs.length} 条目标` : `进行中 · ${runs.length} 条目标`))
       node.append(head)
       for (const run of runs) node.append(laneElement(run))
       if (done) node.append(summaryElement(runs))
@@ -2628,7 +2677,7 @@
     for (const entry of openAttention) STATE.attentionSeen.add(entry.key)
     if (fresh.length > 0) {
       STATE.autoScroll = true
-      pushToast('有一条任务线在等你决定。')
+      pushToast('有一条目标在等你决定。')
       const card = messagesEl.querySelector('.attention-card')
       if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
@@ -2731,12 +2780,12 @@
     advSessionEl.append(advRow('预置', STATE.preset || '默认'))
     advRunsEl.replaceChildren()
     if (STATE.runs.length === 0) {
-      advRunsEl.append(el('p', 'adv-note', '还没有任务线。'))
+      advRunsEl.append(el('p', 'adv-note', '还没有目标。'))
       return
     }
     for (const run of STATE.runs) {
       const row = el('div', 'adv-run')
-      row.append(el('div', 't', run.goal || '任务线'))
+      row.append(el('div', 't', run.goal || '目标'))
       row.append(el('div', 'm', run.id))
       row.append(el('div', 'm', [
         statusText(run.status),
@@ -2764,7 +2813,7 @@
 
     const head = el('div', 'lane-head')
     const title = el('div', 'lane-title')
-    title.append(el('div', 'lane-goal', run.goal || '这条任务线'))
+    title.append(el('div', 'lane-goal', run.goal || '这条目标'))
     const action = currentAction(run)
     if (action) {
       const line = el('div', 'lane-now')
@@ -2833,14 +2882,14 @@
     const failed = runs.filter(run => isTerminal(run.status) && run.status !== 'completed')
     const box = el('div', `summary${failed.length > 0 ? ' bad' : ''}`)
     box.append(el('div', 'st', failed.length > 0
-      ? `完成 · ${failed.length} 条任务线失败`
-      : `全部完成 · ${runs.length} 条任务线`))
+      ? `完成 · ${failed.length} 条目标失败`
+      : `全部完成 · ${runs.length} 条目标`))
 
     const first = runs.map(run => Date.parse(run.createdAt)).filter(Number.isFinite).sort((a, b) => a - b)[0]
     const last = runs.map(run => Date.parse(run.finishedAt)).filter(Number.isFinite).sort((a, b) => b - a)[0]
     const facts = []
     if (Number.isFinite(first) && Number.isFinite(last)) facts.push(`用时 ${formatDuration(last - first)}`)
-    if (failed.length > 0) facts.push(failed.map(run => run.goal || '一条任务线').join('、'))
+    if (failed.length > 0) facts.push(failed.map(run => run.goal || '一条目标').join('、'))
     if (facts.length > 0) box.append(el('div', 'sd', facts.join(' · ')))
 
     const artifacts = []
@@ -2864,8 +2913,8 @@
     details.append(el('summary', '', '汇总'))
     for (const run of runs) {
       const block = el('div', 'sum-run')
-      block.append(el('div', 'sum-run-title', `${run.goal || '任务线'} · ${laneStatusText(run)}`))
-      block.append(el('pre', '', run.report || '（这条任务线没有报告）'))
+      block.append(el('div', 'sum-run-title', `${run.goal || '目标'} · ${laneStatusText(run)}`))
+      block.append(el('pre', '', run.report || '（这条目标没有报告）'))
       details.append(block)
     }
     box.append(details)
@@ -2935,7 +2984,7 @@
         body: { sessionId: STATE.sessionId, runId, attentionId, answer },
       })
       STATE.drafts.delete(key)
-      pushToast('已提交。任务线会在下一步用上这个决定。', 'ok')
+      pushToast('已提交。目标会在下一步用上这个决定。', 'ok')
     } catch (error) {
       pushToast(`提交失败：${messageOf(error)}`, 'err')
     } finally {
@@ -2972,7 +3021,7 @@
       for (const run of STATE.runs || []) {
         const lanes = Array.isArray(run.subtasks) ? run.subtasks : []
         const hit = lanes.find(item => item && item.childId === agentId)
-        if (hit) return `${run.goal || '任务线'} · ${hit.title || '子任务'}`
+        if (hit) return `${run.goal || '目标'} · ${hit.title || '子任务'}`
       }
     }
     return approval.source || '这条对话'
@@ -3172,7 +3221,7 @@
       if (data.report) renderMarkdownInto(dialogReportEl, data.report)
       else {
         dialogReportEl.textContent = ''
-        dialogReportEl.append(el('p', '', '（这条任务线还没有报告）'))
+        dialogReportEl.append(el('p', '', '（这条目标还没有报告）'))
       }
       showReportDialog()
     } catch (error) {

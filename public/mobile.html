@@ -2,18 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CPJO4Xj/PZCUzhukGf2cDaSAJhx7I/nh/BI1NAsZxPU='; style-src 'self' 'sha256-/E9mWhsj4Fv5EEVSpeSBuwHZ5xjG1rmKyvqqlSzeacU='; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Q0t6ZCrUMEOSfBBfk/cKbYIV8S2mw683BG07yj2o6qs='; style-src 'self' 'sha256-/E9mWhsj4Fv5EEVSpeSBuwHZ5xjG1rmKyvqqlSzeacU='; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4176e6">
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="SuperAgent">
+<meta name="apple-mobile-web-app-title" content="超级智能体">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/superagent-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/superagent-192.svg">
-<title>SuperAgent 移动执行台</title>
+<title>DSH 超级智能体移动执行台</title>
 <style>
   /* Shared with public/console.html: keep these host palette tokens in sync. */
   :root {
@@ -199,7 +199,7 @@
   <header class="topbar">
     <div class="brand">
       <img src="/icons/superagent-192.svg" alt="" width="34" height="34">
-      <div class="brand-text"><strong>SuperAgent</strong><span>移动执行台</span></div>
+      <div class="brand-text"><strong>DSH 超级智能体</strong><span>移动执行台</span></div>
     </div>
     <div class="topbar-actions">
       <span id="connection" class="connection" data-state="offline" role="status">未验证</span>
@@ -213,9 +213,9 @@
     <p>当前网络不可用。只能查看已缓存的静态页面，数据刷新与消息、审批操作均不可用。</p>
   </section>
 
-  <section id="install-banner" class="banner" aria-label="安装 SuperAgent" hidden>
+  <section id="install-banner" class="banner" aria-label="安装 DSH 超级智能体" hidden>
     <strong>安装到主屏幕</strong>
-    <p>像原生应用一样打开 SuperAgent，随时查看执行进展。</p>
+    <p>像原生应用一样打开 DSH 超级智能体，随时查看执行进展。</p>
     <div class="banner-actions">
       <button id="install-button" class="btn primary small" type="button">安装</button>
       <button id="dismiss-install" class="btn small" type="button">稍后</button>
@@ -683,7 +683,7 @@
     }
     messages.forEach(function (message) {
       var card = make('article', 'card')
-      card.append(make('h3', '', message.role === 'assistant' ? 'Superagent' : '你'))
+      card.append(make('h3', '', message.role === 'assistant' ? '超级智能体' : '你'))
       card.append(make('p', '', message.text))
       card.append(make('p', 'meta' + (message.error ? ' error-text' : ''),
         message.error || (message.role === 'assistant' ? '超级智能体回复' : '已发送')))

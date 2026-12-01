@@ -486,7 +486,9 @@ test('a start held for confirmation needs approve_policy, which is logged', asyn
       parent: { id: 'session-1' },
       approvePolicy: true,
     })
-    assert.match(run.status, /^(queued|planning|running|aggregating)$/, 'the approved start is accepted')
+    // start() returns the live run object while execution continues in the
+    // background; with immediately resolved children it may already be done.
+    assert.match(run.status, /^(queued|planning|running|aggregating|completed)$/, 'the approved start is accepted')
     const finished = await orchestrator.status(run.id, 10)
     assert.equal(finished.status, 'completed')
 

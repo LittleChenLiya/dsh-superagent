@@ -334,10 +334,11 @@ test('answering a finished run reopens it so the aggregation applies the answer'
   assert.match(finished.report, /Findings\./)
   assert.doesNotMatch(finished.report, /```attention/)
 
-  const answered = await orchestrator.answer(run.id, 'q1', 'eu', parent)
+  const answered = await orchestrator.answer(run.id, 'q1', 'eu', parent, null, '保留欧盟市场')
   assert.equal(answered.resumed, true)
   assert.ok(['queued', 'aggregating'].includes(answered.run.status), answered.run.status)
   assert.equal(answered.followup.kind, 'answer')
+  assert.match(answered.followup.text, /保留欧盟市场/)
 
   const after = await orchestrator.status(run.id, 5)
   assert.equal(after.status, 'completed')

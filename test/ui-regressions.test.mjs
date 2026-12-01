@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fsp from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
+import { requiredTokenRoleMatches } from '../qa/token-gate.mjs'
 
 const publicUrl = name => new URL(`../public/${name}`, import.meta.url)
 
@@ -525,7 +526,7 @@ test('console keeps an optimistic message pending when the send response beats t
 test('console exposes a current-generation stop that calls the session cancel endpoint', async () => {
   const { html, script } = await pageScript('console.html')
   assert.ok(html.includes('id="stopCurrent"'), 'the current-generation stop button must exist')
-  assert.ok(html.includes('停止全部任务线'), 'the background stop button must say what it stops')
+  assert.ok(html.includes('停止全部目标'), 'the background stop button must say what it stops')
   assert.ok(script.includes("stopCurrentEl.addEventListener('click', stopCurrentGeneration)"), 'the current stop button must be wired')
 
   const block = script.match(/  function syncStop[\s\S]*?(?=  function stepLabel)/)
@@ -618,4 +619,22 @@ test('console keeps the background task-line stop separate from current generati
     '/api/console/runs/background-1/cancel',
     '/api/console/runs/background-2/cancel',
   ])
+})
+
+test('Host token gate ignores absent optional surfaces but fails present mismatches', () => {
+  const home = {
+    background: true, mainBackground: true, composer: true, border: true,
+    primaryText: true, secondaryText: true, accent: true,
+    userBubble: null, assistantCard: null, tertiaryText: null, caption: null,
+    success: true, error: true,
+  }
+  assert.equal(requiredTokenRoleMatches(home), true)
+  assert.equal(requiredTokenRoleMatches({ ...home, success: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, userBubble: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, background: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, accent: null }), false)
+  assert.equal(requiredTokenRoleMatches({}), false)
+  assert.equal(requiredTokenRoleMatches({ success: null }), false)
+  const { accent, ...missingAccent } = home
+  assert.equal(requiredTokenRoleMatches(missingAccent), false)
 })

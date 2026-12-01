@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { acquireFileLock } from '../lib/lock.js'
-import { createLongGoalManager, formatStatus, parsePhasePlan } from '../lib/long-goal.js'
+import { createLongGoalManager, formatStatus, parsePhasePlan, shouldPreparePhaseSessions } from '../lib/long-goal.js'
 
 function fakeOrchestrator() {
   let seq = 0
@@ -14,6 +14,13 @@ function fakeOrchestrator() {
     runs,
     calls,
     async start(args) {
+      if (args.origin?.dispatchId) {
+        const existing = [...runs.values()].find(run => run.origin?.dispatchId === args.origin.dispatchId)
+        if (existing) {
+          calls.start.push(args)
+          return { ...existing, deduped: true }
+        }
+      }
       const run = {
         id: `r-${++seq}`,
         goal: args.goal,
@@ -141,6 +148,8 @@ async function linkedQuestionFixture(label) {
   await goals.tick()
   await goals.tick()
   state = await goals.status(goal.id)
+  assert.equal(state.goal.decisions.length, 1, 'one explicit decision key must open only one card across phases')
+  assert.ok(state.goal.decisions[0].linked?.some(link => link.phaseId === 'p2'), 'the reused card must stay linked to the second phase')
   return { root, orchestrator, goals, goal, firstRun, secondRun, decision: state.goal.decisions[0] }
 }
 
@@ -1045,6 +1054,55 @@ test('a goal that makes no progress opens a stall decision instead of retrying',
   assert.deepEqual(decision.options, ['continue', 'stop'])
 })
 
+test('planner infrastructure timeout is not business no-progress and keeps independent work running', async () => {
+  const root = await tempRoot('planner-timeout')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  const goal = await goals.create({
+    goal: 'frontend and docs with a dependent release check',
+    parentSessionId: agent.id,
+    maxParallelPhases: 2,
+    phases: [phase('p1'), phase('p3'), phase('p5', { dependsOn: ['p3'] })],
+  })
+  await goals.tick()
+  let state = await goals.status(goal.id)
+  const p1 = state.goal.phases.find(item => item.id === 'p1')
+  const p3 = state.goal.phases.find(item => item.id === 'p3')
+  const p1Run = orchestrator.runs.get(p1.currentRunId)
+  const p3Run = orchestrator.runs.get(p3.currentRunId)
+  orchestrator.complete(p1Run)
+  p3Run.status = 'failed'
+  p3Run.error = 'planner did not return a usable plan after 2 attempt(s); no worker was started (planner attempt timed out after 120000ms)'
+  p3Run.subtasks = []
+  p3Run.plan = { mode: 'invalid', subtasks: [], invalidReason: 'attempt 2 replied with no parsable plan' }
+  p3Run.steps = { planner: { attempts: [
+    { attempt: 1, outcome: 'planner-timeout', error: 'planner attempt timed out after 120000ms' },
+    { attempt: 2, outcome: 'unparsable', error: 'attempt 2 replied with no parsable plan' },
+  ] } }
+  p3Run.attention = { items: [] }
+  p3Run.goalMode.rounds = [{ round: 1, changed: null, failed: [{ id: 'a1', why: 'the file is missing' }] }]
+  p3Run.goalMode.stop = { reason: 'no-progress', detail: 'a1 failed 2 round(s) in a row' }
+
+  await goals.tick()
+  state = await goals.status(goal.id)
+  const failedPhase = state.goal.phases.find(item => item.id === 'p3')
+  const decision = state.goal.decisions.at(-1)
+  assert.equal(failedPhase.status, 'needs-decision')
+  assert.equal(failedPhase.lastOutcome.failureKind, 'planner-infrastructure')
+  assert.equal(decision.kind, 'planner-failed')
+  assert.match(decision.question, /规划未完成.*重试.*检查模型连接/)
+  assert.doesNotMatch(decision.question, /旧版入口保留多久/)
+  assert.equal(state.goal.noProgressAttempts, 0)
+  assert.equal(state.goal.phases.find(item => item.id === 'p1').status, 'completed')
+  assert.equal(state.goal.phases.find(item => item.id === 'p5').status, 'pending')
+
+  await goals.answer(goal.id, decision.id, 'skip')
+  await goals.tick()
+  state = await goals.status(goal.id)
+  assert.equal(state.goal.phases.find(item => item.id === 'p5').status, 'skipped')
+  assert.equal(state.goal.phases.find(item => item.id === 'p1').status, 'completed')
+})
+
 test('a second phase that needs a person joins the open decision instead of waiting', async () => {
   const root = await tempRoot('batch')
   const orchestrator = fakeOrchestrator()
@@ -1062,7 +1120,7 @@ test('a second phase that needs a person joins the open decision instead of wait
   run1.attention.items.push({ id: 'q1', question: 'Where should the index go?', answer: null })
   await goals.tick()
   state = await goals.status(goal.id)
-  assert.equal(state.goal.status, 'needs-decision')
+  assert.equal(state.goal.status, 'running')
   assert.equal(state.goal.decisions.length, 1)
 
   // Phase 2 keeps being watched while the first question is open: its own
@@ -1079,7 +1137,7 @@ test('a second phase that needs a person joins the open decision instead of wait
   // Answering one of them does not pretend the goal is free to run again.
   await goals.answer(goal.id, state.goal.decisions[0].id, 'answer', { note: 'docs/index.md', parent: agent })
   state = await goals.status(goal.id)
-  assert.equal(state.goal.status, 'needs-decision')
+  assert.equal(state.goal.status, 'running')
   await goals.answer(goal.id, state.goal.decisions[1].id, 'answer', { note: 'Inter', parent: agent })
   state = await goals.status(goal.id)
   assert.equal(state.goal.status, 'running')
@@ -1376,6 +1434,415 @@ test('auto-decomposes a natural-language goal, then starts the first phase', asy
   assert.match(orchestrator.calls.start.at(-1).goal, /第 1\/2 阶段/)
 })
 
+test('four explicit deliverables stay as four phases and the decision gate belongs to the document phase', async () => {
+  const root = await tempRoot('four-deliverables')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  const goalText = '前端制作 signup.html；测试创建 test-signup.mjs 并验证；文档创建 RELEASE.md；发布准备 build-receipt.txt。'
+    + '前端保留旧版入口。测试任务先用临时文件真实触发一次语法错误，记录失败证据，再修正并重试直到通过。'
+    + '文档任务在写发布说明前，必须先问我“旧版入口保留多久？”，给出“保留 7 天”和“永久保留”两个选项；'
+    + '没有答复时暂停文档阶段，其他阶段继续。最终验收：报名页含可提交表单、旧版入口存在、测试通过、四个产物齐全。'
+  try {
+    const goal = await goals.create({ goal: goalText, parentSessionId: agent.id, consoleOwned: true })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    assert.match(plannerRun.goal, /每个交付物默认保留为独立执行阶段/)
+    assert.match(plannerRun.goal, /不要单独创建决策执行阶段/)
+    orchestrator.complete(plannerRun, JSON.stringify({
+      phases: [
+        {
+          id: 'p1', title: '实现报名页、测试、文档和发布回执',
+          objective: '创建 signup.html、test-signup.mjs、RELEASE.md 和 build-receipt.txt，并完成全部要求。',
+          acceptance: ['signup.html', 'test-signup.mjs', 'RELEASE.md', 'build-receipt.txt'].map(file => ({
+            text: `${file} exists`, check: { type: 'file', path: file },
+          })),
+        },
+        {
+          id: 'p2', title: '确认旧入口期限',
+          objective: '文档任务在写发布说明前询问“旧版入口保留多久？”，选项为“保留 7 天”和“永久保留”；未获答复只暂停文档阶段。',
+          acceptance: ['用户已选择旧入口保留期限'],
+        },
+      ],
+    }))
+
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 4, JSON.stringify({ status: state.goal.status, reason: state.goal.stoppedReason, events: state.goal.events?.slice(-4) }))
+    assert.equal(shouldPreparePhaseSessions(state.goal), true)
+    assert.equal(shouldPreparePhaseSessions({
+      consoleOwned: true,
+      phases: [{ id: 'p1', dependsOn: [] }, { id: 'p2', dependsOn: ['p1'] }],
+    }), true, 'dependencies order execution without suppressing phase sessions')
+    assert.deepEqual(state.goal.phases.map(entry => entry.deliverables), [
+      ['signup.html'], ['test-signup.mjs'], ['RELEASE.md'], ['build-receipt.txt'],
+    ])
+    assert.equal(state.goal.phases.filter(entry => /^(?:确认|选择|决定)/u.test(entry.title)).length, 0)
+    const documentPhase = state.goal.phases[2]
+    assert.match(documentPhase.objective, /attention/)
+    assert.match(documentPhase.objective, /旧版入口保留多久/)
+    assert.match(documentPhase.objective, /保留 7 天/)
+    assert.match(documentPhase.objective, /永久保留/)
+    assert.match(documentPhase.objective, /未获答复只暂停本阶段/)
+    assert.match(state.goal.phases[3].objective, /最终验收/, JSON.stringify(state.goal.phases.map(item => ({ id: item.id, objective: item.objective, dependsOn: item.dependsOn }))))
+
+    await goals.tick()
+    assert.equal(orchestrator.calls.start.filter(call => call.origin?.role !== 'decompose').length, 2)
+    assert.equal((await goals.status(goal.id)).goal.phases.length, 4)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('recognizes enumerated deliverable filenames after the planner rewrites the goal', async () => {
+  const root = await tempRoot('enumerated-deliverables')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: '完成并验收四个交付物：signup.html（可提交表单）、test-signup.mjs（真实运行通过）、RELEASE.md（发布说明，写前必须通过 attention 询问“旧版入口保留多久？”）、build-receipt.txt（发布回执）。',
+      parentSessionId: agent.id,
+      consoleOwned: true,
+    })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [{
+      id: 'p1', title: '完成四项交付', objective: '完成四个交付物', acceptance: ['四项交付完成'],
+    }] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 4)
+    assert.deepEqual(state.goal.phases.map(item => item.deliverables), [
+      ['signup.html'], ['test-signup.mjs'], ['RELEASE.md'], ['build-receipt.txt'],
+    ])
+    assert.match(state.goal.phases[2].objective, /attention/)
+    assert.match(state.goal.phases[2].objective, /旧版入口保留多久/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('preserves multiple non-file deliverables when file phases are split', async () => {
+  const root = await tempRoot('non-file-deliverable')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: '创建 a.html；创建 b.md；编写一份安全审计报告；输出一份部署报告；输出一份部署报告。', parentSessionId: agent.id,
+    })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [
+      {
+        id: 'p1', title: '完成文件交付', objective: '创建 a.html 和 b.md',
+        acceptance: [
+          { text: 'a.html exists', check: { type: 'file', path: 'a.html' } },
+          { text: 'b.md exists', check: { type: 'file', path: 'b.md' } },
+        ],
+      },
+      { id: 'p2', title: '安全审计报告', objective: '编写一份安全审计报告', acceptance: ['安全审计报告已完成'] },
+    ] }))
+
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 4, JSON.stringify(state.goal.phases.map(item => ({ title: item.title, objective: item.objective, deliverables: item.deliverables }))))
+    assert.match(state.goal.phases.map(entry => entry.objective).join('；'), /安全审计报告/)
+    assert.match(state.goal.phases.at(-1).objective, /部署报告/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('does not create a phase for a negated deliverable filename', async () => {
+  const root = await tempRoot('negated-deliverable')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: '不要创建 skip.html；不要创建安全审计报告；创建 a.html；创建 b.md。', parentSessionId: agent.id,
+    })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [{
+      id: 'p1', title: '完成交付', objective: '创建 a.html 和 b.md',
+      acceptance: [
+        { text: 'a.html exists', check: { type: 'file', path: 'a.html' } },
+        { text: 'b.md exists', check: { type: 'file', path: 'b.md' } },
+      ],
+    }] }))
+
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 2)
+    assert.ok(state.goal.phases.every(entry => /不要创建 skip\.html/.test(entry.objective)))
+    assert.ok(state.goal.phases.every(entry => /不要创建安全审计报告/.test(entry.objective)))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('keeps a decision phase when the user explicitly requests an independent decision task', async () => {
+  const root = await tempRoot('independent-decision')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  const goalText = '前端制作 signup.html；测试创建 test-signup.mjs；文档创建 RELEASE.md；发布准备 build-receipt.txt。'
+    + '请把旧入口期限确认作为独立决策任务单独创建会话。'
+  try {
+    const goal = await goals.create({ goal: goalText, parentSessionId: agent.id })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [
+      {
+        id: 'p1', title: '完成四项交付', objective: '创建 signup.html、test-signup.mjs、RELEASE.md 和 build-receipt.txt',
+        acceptance: ['signup.html', 'test-signup.mjs', 'RELEASE.md', 'build-receipt.txt'].map(file => ({
+          text: `${file} exists`, check: { type: 'file', path: file },
+        })),
+      },
+      { id: 'p2', title: '独立确认旧入口期限', objective: '询问旧入口保留多久并等待用户选择', acceptance: ['用户已选择'] },
+    ] }))
+
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 5)
+    assert.equal(state.goal.phases.at(-1).title, '独立确认旧入口期限')
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('folds final verification into the last deliverable and preserves all verification dependencies', async () => {
+  const root = await tempRoot('fold-final-verification')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  const goalText = '前端制作 signup.html；测试创建 test-signup.mjs 并验证；文档创建 RELEASE.md；发布准备 build-receipt.txt。'
+    + '文档任务在写发布说明前必须先问我“旧版入口保留多久？”，未获答复只暂停文档阶段。'
+  try {
+    const goal = await goals.create({ goal: goalText, parentSessionId: agent.id })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [
+      { id: 'p1', title: '实现报名页', objective: '创建 signup.html', acceptance: [{ text: 'signup.html exists', check: { type: 'file', path: 'signup.html' } }] },
+      { id: 'p2', title: '编写测试', objective: '创建 test-signup.mjs 并验证', dependsOn: ['p1'], acceptance: [{ text: 'test-signup.mjs exists', check: { type: 'file', path: 'test-signup.mjs' } }] },
+      { id: 'p3', title: '确认期限并写文档', objective: '通过 attention 询问旧入口期限后创建 RELEASE.md', acceptance: [{ text: 'RELEASE.md exists', check: { type: 'file', path: 'RELEASE.md' } }] },
+      { id: 'p4', title: '生成回执', objective: '创建 build-receipt.txt', depends_on: ['p2'], acceptance: [{ text: 'build-receipt.txt exists', check: { type: 'file', path: 'build-receipt.txt' } }] },
+      { id: 'p5', title: '核验四项产物与发布条件', objective: '核验四个产物齐全并复跑测试，将最终验收结果写入 build-receipt.txt', dependsOn: ['p3', 'p4'], acceptance: ['四项产物全部通过验收'] },
+    ] }))
+
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 4)
+    assert.deepEqual(state.goal.phases.map(entry => entry.id), ['p1', 'p2', 'p3', 'p4'])
+    assert.deepEqual(state.goal.phases[3].dependsOn, ['p2', 'p3'])
+    assert.match(state.goal.phases[3].objective, /最终验收/)
+    assert.match(state.goal.phases[2].objective, /attention/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('folding an upstream decision gate into its direct dependent cannot create a dependency cycle', async () => {
+  const root = await tempRoot('decision-cycle')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: '创建 a.html；创建 b.md。写文件前询问旧版入口保留多久。', parentSessionId: agent.id,
+    })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [
+      { id: 'p1', title: '确认期限', objective: '询问旧版入口保留多久', acceptance: ['用户已选择'] },
+      { id: 'p2', title: '创建 b.md', objective: '创建 b.md', dependsOn: ['p1'], acceptance: [{ text: 'b.md exists', check: { type: 'file', path: 'b.md' } }] },
+      { id: 'p3', title: '创建 a.html', objective: '创建 a.html', dependsOn: ['p2'], acceptance: [{ text: 'a.html exists', check: { type: 'file', path: 'a.html' } }] },
+    ] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'running')
+    assert.equal(state.goal.phases.length, 2)
+    assert.equal(state.goal.phases.some(item => /^(?:确认|选择|决定)/u.test(item.title)), false)
+    assert.match(state.goal.phases[0].objective, /决策门/)
+    assert.deepEqual(state.goal.phases[1].dependsOn, ['p1'])
+    await goals.tick()
+    assert.equal(orchestrator.calls.start.filter(call => call.origin?.role !== 'decompose').length, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a decision phase with a file acceptance check is folded without creating an execution phase', async () => {
+  const root = await tempRoot('decision-file-check')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({
+      goal: '创建 a.html；创建 b.md。询问发布方案选择。', parentSessionId: agent.id,
+    })
+    await goals.tick()
+    const plannerRun = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(plannerRun, JSON.stringify({ phases: [
+      { id: 'p1', title: '完成文件', objective: '创建 a.html 和 b.md', acceptance: [
+        { text: 'a exists', check: { type: 'file', path: 'a.html' } },
+        { text: 'b exists', check: { type: 'file', path: 'b.md' } },
+      ] },
+      { id: 'p2', title: '方案决策', objective: '询问发布方案选择', acceptance: [{ text: 'decision recorded', check: { type: 'file', path: 'decision.txt' } }] },
+    ] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 2)
+    assert.equal(state.goal.phases.some(item => item.title === '方案决策'), false)
+    assert.match(state.goal.phases.map(item => item.objective).join('；'), /决策门/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a cyclic structured plan enters bounded repair instead of sticking in planning', async () => {
+  const root = await tempRoot('cyclic-plan')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md', parentSessionId: agent.id })
+    await goals.tick()
+    const first = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(first, JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', dependsOn: ['p2'], acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: '创建 b.md', dependsOn: ['p1'], acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    let state = await goals.status(goal.id)
+    assert.equal(state.goal.decomposeAttempts, 2)
+    assert.ok(state.goal.decomposeRunId)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), 'not a phase plan')
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'failed')
+    assert.equal(state.goal.stoppedReason.reason, 'decompose-failed')
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a final-acceptance clause makes the last deliverable wait for all other deliverables', async () => {
+  const root = await tempRoot('acceptance-clause')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md。最终验收：两个文件都存在且测试通过。', parentSessionId: agent.id })
+    await goals.tick()
+    const planner = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(planner, JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', acceptance: [{ text: 'a exists', check: { type: 'file', path: 'a.html' } }] },
+      { id: 'p2', title: 'B', objective: '创建 b.md', acceptance: [{ text: 'b exists', check: { type: 'file', path: 'b.md' } }] },
+    ] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.deepEqual(state.goal.phases[1].dependsOn, ['p1'])
+    assert.match(state.goal.phases[1].acceptance.map(item => item.text).join('；'), /最终验收/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a planner that times out and then succeeds is not an infrastructure failure', async () => {
+  const root = await tempRoot('planner-recovered')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'one phase', parentSessionId: agent.id, phases: [phase('p1')] })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    const run = orchestrator.runs.get(state.goal.phases[0].currentRunId)
+    run.plan = { mode: 'planned', subtasks: [{ id: 'w1' }] }
+    run.subtasks = [{ index: 1, childId: 'child-1', status: 'failed' }]
+    run.steps = { planner: { attempts: [
+      { attempt: 1, outcome: 'planner-timeout', error: 'planner attempt timed out after 120000ms' },
+      { attempt: 2, outcome: 'planned', error: null },
+    ] } }
+    orchestrator.fail(run, { stop: 'rounds', failed: [{ id: 'a1', why: 'business failure' }] })
+    await goals.tick()
+    const after = await goals.status(goal.id)
+    assert.notEqual(after.goal.phases[0].lastOutcome.failureKind, 'planner-infrastructure')
+    assert.equal(after.goal.noProgressAttempts, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('single-file goals keep constraints and fold a decision gate', async () => {
+  const root = await tempRoot('single-file-decision')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；不要创建 skip.html；写文件前询问旧版入口保留多久。', parentSessionId: agent.id })
+    await goals.tick()
+    const planner = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(planner, JSON.stringify({ phases: [
+      { id: 'p1', title: '创建页面', objective: '创建 a.html', acceptance: [{ text: 'a exists', check: { type: 'file', path: 'a.html' } }] },
+      { id: 'p2', title: '确认期限', objective: '询问旧版入口保留多久', acceptance: ['用户已选择'] },
+    ] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 1, JSON.stringify(state.goal.phases.map(item => ({ title: item.title, objective: item.objective, deliverables: item.deliverables }))))
+    assert.match(state.goal.phases[0].objective, /不要创建 skip\.html/)
+    assert.match(state.goal.phases[0].objective, /决策门/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('separately listed files are not mistaken for negated deliverables', async () => {
+  const root = await tempRoot('separate-files')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '分别创建 a.html；分别创建 b.md', parentSessionId: agent.id })
+    await goals.tick()
+    const planner = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(planner, JSON.stringify({ phases: [{ id: 'p1', title: '完成文件', objective: '创建 a.html 和 b.md', acceptance: ['done'] }] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.phases.length, 2)
+    assert.deepEqual(state.goal.phases.map(item => item.deliverables), [['a.html'], ['b.md']])
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a global decision gate blocks every deliverable until it is answered', async () => {
+  const root = await tempRoot('global-decision')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md。写文件前询问旧版入口保留多久。', parentSessionId: agent.id })
+    await goals.tick()
+    const planner = orchestrator.runs.get((await goals.status(goal.id)).goal.decomposeRunId)
+    orchestrator.complete(planner, JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', acceptance: [{ text: 'a exists', check: { type: 'file', path: 'a.html' } }] },
+      { id: 'p2', title: 'B', objective: '创建 b.md', acceptance: [{ text: 'b exists', check: { type: 'file', path: 'b.md' } }] },
+    ] }))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    const gate = state.goal.phases.find(item => /决策门/.test(item.objective))
+    assert.ok(gate)
+    assert.equal(state.goal.phases.filter(item => item !== gate).every(item => item.dependsOn.includes(gate.id)), true)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
 test('auto-decomposed independent phases receive their session mapping before dispatch', async () => {
   const root = await tempRoot('decompose-sessions')
   const orchestrator = fakeOrchestrator()
@@ -1452,6 +1919,556 @@ test('an unusable phase plan fails after one repair instead of looping', async (
   assert.equal(state.goal.status, 'failed')
   assert.equal(state.goal.stoppedReason.reason, 'decompose-failed')
   assert.equal(orchestrator.calls.start.filter(args => args.mode === 'direct').length, 2)
+})
+
+test('a valid second repair plan is accepted instead of failing by attempt count', async () => {
+  const root = await tempRoot('valid-second-repair')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md', parentSessionId: agent.id })
+    await goals.tick()
+    let state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', dependsOn: ['p2'], acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: '创建 b.md', dependsOn: ['p1'], acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.decomposeAttempts, 2)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: '创建 b.md', acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'running')
+    assert.equal(state.goal.phases.length, 2)
+    assert.equal(state.goal.decomposeRunId, null)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a failed goal write after planner dispatch reuses the persisted run', async () => {
+  const root = await tempRoot('planner-dispatch-write-retry')
+  const orchestrator = fakeOrchestrator()
+  const errors = []
+  const goals = await manager(root, orchestrator, { log: message => errors.push(message) })
+  try {
+    const goal = await goals.create({ goal: '创建 a.html', parentSessionId: agent.id })
+    const write = goals.store.write.bind(goals.store)
+    let failOnce = true
+    goals.store.write = async value => {
+      if (failOnce && value.decomposeRunId) {
+        failOnce = false
+        throw new Error('simulated goal write failure')
+      }
+      return write(value)
+    }
+    await goals.tick()
+    assert.ok(errors.some(message => /simulated goal write failure/.test(message)))
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    assert.equal(state.goal.decomposeAttempts, 1)
+    assert.equal(state.goal.decomposeRunId, 'r-1')
+    assert.equal(orchestrator.runs.size, 1, 'the retry must not create a second planner run')
+    assert.equal(orchestrator.calls.start.length, 2, 'the retry may re-issue the idempotent dispatch')
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a second interrupted planner that cannot resume fails without a third start', async () => {
+  const root = await tempRoot('second-planner-resume-failure')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'unplannable', parentSessionId: agent.id })
+    await goals.tick()
+    let state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), 'not json')
+    await goals.tick()
+    state = await goals.status(goal.id)
+    const second = orchestrator.runs.get(state.goal.decomposeRunId)
+    second.status = 'interrupted'
+    second.ownerLost = true
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.status, 'failed')
+    assert.match(state.goal.stoppedReason.detail, /无法恢复/)
+    await goals.tick()
+    assert.equal(orchestrator.calls.start.length, 2)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a folded verification phase keeps machine checks with unique acceptance ids', async () => {
+  const root = await tempRoot('verification-acceptance-merge')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；最终验收 a.html 可打开', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', acceptance: [{ id: 'a1', text: 'a 存在', check: { type: 'file', path: 'a.html' } }, '发布报告已完成'] },
+      { id: 'p2', title: '最终验收', objective: '验收所有产物', acceptance: [
+        { id: 'a1', text: '发布报告已完成', check: { type: 'command', command: 'node -e "process.exit(0)"' } },
+        { id: 'a2', text: '验收文件存在', check: { type: 'file', path: 'acceptance.txt' } },
+      ] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 1, JSON.stringify({ status: planned.goal.status, reason: planned.goal.stoppedReason, events: planned.goal.events?.slice(-4) }))
+    const acceptance = planned.goal.phases[0].acceptance
+    assert.ok(acceptance.some(item => item.check?.path === 'acceptance.txt'))
+    assert.ok(acceptance.some(item => item.text === '发布报告已完成' && item.check?.type === 'command'), 'a machine check must replace the same text-only criterion')
+    assert.equal(new Set(acceptance.map(item => item.id)).size, acceptance.length)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a mixed file and non-file phase splits without duplicating or losing work', async () => {
+  const root = await tempRoot('mixed-deliverables')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 signup.html 并输出发布报告；创建 test-signup.mjs', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '前端', objective: '创建 signup.html 并输出发布报告', acceptance: [{ text: 'signup.html 存在', check: { type: 'file', path: 'signup.html' } }] },
+      { id: 'p2', title: '测试', objective: '创建 test-signup.mjs', acceptance: [{ text: 'test-signup.mjs 存在', check: { type: 'file', path: 'test-signup.mjs' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 3)
+    assert.deepEqual(planned.goal.phases.filter(item => item.deliverables.includes('signup.html')).length, 1)
+    const report = planned.goal.phases.find(item => /发布报告/.test(item.objective) && !item.deliverables.includes('signup.html'))
+    assert.ok(report, 'the non-file deliverable must survive the split')
+    assert.doesNotMatch(report.objective, /signup\.html/)
+    assert.ok(report.acceptance.every(item => item.check?.path !== 'signup.html'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('repeated non-file work in mixed planner phases is deduplicated', async () => {
+  const root = await tempRoot('mixed-deliverable-dedupe')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md；输出一份发布报告', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html 并输出发布报告', acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: '创建 b.md 并输出发布报告', acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 3)
+    assert.equal(planned.goal.phases.filter(item => /发布报告/.test(item.objective)).length, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('English mixed objectives keep one non-file report deliverable', async () => {
+  const root = await tempRoot('english-mixed-deliverable')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'Create a.html and output a release report; create b.md', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: 'Create a.html and output a release report', acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: 'Create b.md', acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 3)
+    assert.equal(planned.goal.phases.filter(item => /release report/i.test(item.objective)).length, 1)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('splitting a file phase preserves its command acceptance', async () => {
+  const root = await tempRoot('mixed-command-acceptance')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '页面', objective: '创建 a.html 并运行 npm test', acceptance: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: 'a.html 的测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 1)
+    assert.ok(planned.goal.phases[0].acceptance.some(item => item.check?.type === 'command' && item.check.command === 'npm test'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a separate command phase survives file splitting with acceptanceConditions', async () => {
+  const root = await tempRoot('separate-command-phase')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '页面', objective: '创建 a.html', acceptance: [{ text: 'a.html 存在', check: { type: 'file', path: 'a.html' } }] },
+      { id: 'p2', title: '测试', objective: '运行 npm test', acceptanceConditions: [{ text: '测试通过', check: { type: 'command', command: 'npm test' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 2)
+    assert.ok(planned.goal.phases.some(item => item.acceptance.some(check => check.check?.command === 'npm test')))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('command acceptance preserves an existing legal phase order', async () => {
+  const root = await tempRoot('command-phase-order')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test；创建 b.md', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '页面', objective: '创建 a.html 并运行 npm test', acceptance: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: '测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+      { id: 'p2', title: '文档', objective: '创建 b.md', dependsOn: ['p1'], acceptance: [{ text: 'b.md 存在', check: { type: 'file', path: 'b.md' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    const a = planned.goal.phases.find(item => item.deliverables.includes('a.html'))
+    const b = planned.goal.phases.find(item => item.deliverables.includes('b.md'))
+    assert.ok(a.acceptance.some(item => item.check?.command === 'npm test'))
+    assert.ok(b.dependsOn.includes(a.id), 'the original legal order must survive command preservation')
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an empty acceptance array still falls back to acceptanceConditions', async () => {
+  const root = await tempRoot('empty-acceptance-alias')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '页面', objective: '创建 a.html 并运行 npm test', acceptance: [],
+        acceptanceConditions: [{ text: '测试通过', check: { type: 'command', command: 'npm test' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.ok(planned.goal.phases[0].acceptance.some(item => item.check?.command === 'npm test'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a multi-file source runs command acceptance after every split file', async () => {
+  const root = await tempRoot('multi-file-command-phase')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 和 b.md 并运行 npm test', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '文件', objective: '创建 a.html 和 b.md 并运行 npm test', acceptance: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: 'b.md 存在', check: { type: 'file', path: 'b.md' } },
+        { text: '测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 3)
+    const command = planned.goal.phases.find(item => item.acceptance.some(entry => entry.check?.command === 'npm test'))
+    const files = planned.goal.phases.filter(item => item.deliverables.length > 0)
+    assert.ok(command && files.length === 2)
+    assert.deepEqual([...command.dependsOn].sort(), files.map(item => item.id).sort())
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('final acceptance uses the terminal command phase without creating a cycle', async () => {
+  const root = await tempRoot('command-final-acceptance')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 和 b.md 并运行 npm test；最终验收所有产物', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '文件', objective: '创建 a.html 和 b.md 并运行 npm test', acceptance: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: 'b.md 存在', check: { type: 'file', path: 'b.md' } },
+        { text: '测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    const command = planned.goal.phases.find(item => item.acceptance.some(entry => entry.check?.command === 'npm test'))
+    assert.match(command.objective, /最终验收/)
+    assert.ok(command.dependsOn.includes(planned.goal.phases.find(item => item.deliverables.includes('a.html')).id))
+    assert.ok(command.dependsOn.includes(planned.goal.phases.find(item => item.deliverables.includes('b.md')).id))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a split command phase keeps its downstream deliverable acyclic', async () => {
+  const root = await tempRoot('command-split-downstream')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 和 b.md 并运行 npm test；创建 c.md；最终验收所有产物', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '文件', objective: '创建 a.html 和 b.md 并运行 npm test', acceptance: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: 'b.md 存在', check: { type: 'file', path: 'b.md' } },
+        { text: '测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+      { id: 'p2', title: '后续', objective: '创建 c.md', dependsOn: ['p1'], acceptance: [{ text: 'c.md 存在', check: { type: 'file', path: 'c.md' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.status, 'running')
+    assert.equal(planned.goal.phases.length, 4)
+    const command = planned.goal.phases.find(item => item.acceptance.some(entry => entry.check?.command === 'npm test'))
+    const downstream = planned.goal.phases.find(item => item.deliverables.includes('c.md'))
+    assert.ok(downstream.dependsOn.includes(command.id))
+    assert.match(downstream.objective, /最终验收/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a folded decision gate inherits its upstream dependencies', async () => {
+  const root = await tempRoot('decision-upstream-dependency')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html；创建 b.md 前询问保留多久', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: '创建 a.html', acceptance: [{ text: 'a.html 存在', check: { type: 'file', path: 'a.html' } }] },
+      { id: 'p2', title: '决策', objective: '询问保留多久', dependsOn: ['p1'], acceptance: ['已选择'] },
+      { id: 'p3', title: 'B', objective: '创建 b.md', dependsOn: ['p2'], acceptance: [{ text: 'b.md 存在', check: { type: 'file', path: 'b.md' } }] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    const a = planned.goal.phases.find(item => item.deliverables.includes('a.html'))
+    const b = planned.goal.phases.find(item => item.deliverables.includes('b.md'))
+    assert.ok(b.dependsOn.includes(a.id), 'the folded gate must not let the downstream deliverable outrun its upstream')
+    assert.match(b.objective, /决策门/)
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('file ownership recognizes acceptanceConditions checks', async () => {
+  const root = await tempRoot('acceptance-conditions-file-owner')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '测试', objective: '运行 npm test', acceptance: [], acceptanceConditions: [
+        { text: 'a.html 存在', check: { type: 'file', path: 'a.html' } },
+        { text: '测试通过', check: { type: 'command', command: 'npm test' } },
+      ] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 1)
+    assert.deepEqual(planned.goal.phases[0].deliverables, ['a.html'])
+    assert.ok(planned.goal.phases[0].acceptance.some(item => item.check?.command === 'npm test'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('explicit phases also fall back from empty acceptance to acceptanceConditions', async () => {
+  const root = await tempRoot('explicit-empty-acceptance-alias')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '创建 a.html 并运行 npm test', parentSessionId: agent.id,
+      phases: [{ id: 'p1', title: '页面', objective: '创建 a.html 并运行 npm test', acceptance: [],
+        acceptanceConditions: [{ text: '测试通过', check: { type: 'command', command: 'npm test' } }] }] })
+    const state = await goals.status(goal.id)
+    assert.ok(state.goal.phases[0].acceptance.some(item => item.check?.command === 'npm test'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('distinct English report deliverables are not merged', async () => {
+  const root = await tempRoot('english-report-distinction')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'Create a.html and output a security audit report; create b.md and output a deployment report', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: 'Create a.html and output a security audit report', acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: 'Create b.md and output a deployment report', acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 4)
+    assert.ok(planned.goal.phases.some(item => /security audit report/i.test(item.objective)))
+    assert.ok(planned.goal.phases.some(item => /deployment report/i.test(item.objective)))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('year-qualified English reports remain distinct', async () => {
+  const root = await tempRoot('english-report-years')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'Create a.html and output a 2026 security audit report; create b.md and output a 2027 security audit report', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: 'A', objective: 'Create a.html and output a 2026 security audit report', acceptance: ['a'] },
+      { id: 'p2', title: 'B', objective: 'Create b.md and output a 2027 security audit report', acceptance: ['b'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 4)
+    assert.ok(planned.goal.phases.some(item => /2026 security audit report/i.test(item.objective)))
+    assert.ok(planned.goal.phases.some(item => /2027 security audit report/i.test(item.objective)))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a reused decision key answers both real parallel runs in one call', async () => {
+  const root = await tempRoot('parallel-decision-binding')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: 'two parallel decisions', parentSessionId: agent.id,
+      maxParallelPhases: 2, phases: [phase('p1'), phase('p2')] })
+    await goals.tick()
+    let state = await goals.status(goal.id)
+    const runs = state.goal.phases.map(item => orchestrator.runs.get(item.currentRunId))
+    for (const run of runs) {
+      run.attention.items.push({ id: 'q1', source: 'worker', question: 'Launch date?', key: 'launch-date' })
+      run.status = 'completed'
+      run.goalMode.achieved = false
+    }
+    await goals.tick()
+    state = await goals.status(goal.id)
+    assert.equal(state.goal.decisions.length, 1)
+    const decision = state.goal.decisions[0]
+    assert.ok(decision.linked?.some(link => link.runId === runs[1].id && link.attentionId === 'q1'))
+    await goals.answer(goal.id, decision.id, 'answer', { note: 'Saturday', parent: agent })
+    assert.ok(orchestrator.calls.answer.some(call => call.runId === runs[0].id && call.text === 'Saturday'))
+    assert.ok(orchestrator.calls.answer.some(call => call.runId === runs[1].id && call.text === 'Saturday'))
+    state = await goals.status(goal.id)
+    assert.ok(state.goal.decisions[0].linked.every(link => link.settledReason !== 'stale'))
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('URLs are not files while quoted extensionless deliverables are recognized', async () => {
+  const root = await tempRoot('file-reference-classification')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '访问 https://example.com，并创建 `README` 文件', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '访问', objective: '访问 https://example.com', acceptance: ['访问完成'] },
+      { id: 'p2', title: '说明', objective: '创建 README 文件', acceptance: ['README 存在'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 1)
+    assert.deepEqual(planned.goal.phases[0].deliverables, ['README'])
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('arbitrary URL suffixes are ignored while slash paths remain file deliverables', async () => {
+  const root = await tempRoot('url-suffix-file-path')
+  const orchestrator = fakeOrchestrator()
+  const goals = await manager(root, orchestrator)
+  try {
+    const goal = await goals.create({ goal: '访问 https://example.design；修改 docs/report.ai', parentSessionId: agent.id })
+    await goals.tick()
+    const state = await goals.status(goal.id)
+    orchestrator.complete(orchestrator.runs.get(state.goal.decomposeRunId), JSON.stringify({ phases: [
+      { id: 'p1', title: '访问', objective: '访问 https://example.design', acceptance: ['访问完成'] },
+      { id: 'p2', title: '文档', objective: '修改 docs/report.ai', acceptance: ['docs/report.ai 已修改'] },
+    ] }))
+    await goals.tick()
+    const planned = await goals.status(goal.id)
+    assert.equal(planned.goal.phases.length, 1)
+    assert.deepEqual(planned.goal.phases[0].deliverables, ['docs/report.ai'])
+  } finally {
+    goals.close()
+    await fsp.rm(root, { recursive: true, force: true })
+  }
 })
 
 test('cancel stops the goal and its active phase runs', async () => {
