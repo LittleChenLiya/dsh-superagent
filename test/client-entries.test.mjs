@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -11,42 +11,122 @@ const source = await readFile(path.join(root, 'lib', 'client.js'), 'utf8')
  * Phase 1 acceptance: every console capability the panel promises must be
  * reached by the panel itself, not left to a second page.
  */
-test('the panel sends through one router and keeps workspace selection local to the composer', () => {
+test('the panel sends through one router and keeps file attachment in the composer', () => {
   assert.ok(source.includes("call('/message',"))
   assert.ok(source.includes("call('/router')"))
   assert.ok(source.includes("call('/projects',"))
-  assert.ok(!source.includes("call('/sessions')"))
-  assert.ok(!source.includes("call('/session/switch'"))
+  assert.equal((source.match(/call\('\/sessions'\)/g) ?? []).length, 1, 'recent sessions use the existing read-only endpoint once')
+  assert.ok(!source.includes("call('/session/switch'"), 'Host navigation is never emulated through the console switch endpoint')
+  assert.ok(source.includes("exports.inject = ['slots', 'uiWorkspace']"), 'the client receives the Host workspace API')
   assert.ok(!source.includes('编辑助理名称'))
   assert.ok(source.includes("const PANEL_LABEL = '超级智能体'"))
-  assert.ok(source.includes('工作区文件夹绝对路径'))
+  assert.ok(source.includes("'aria-label': '添加文件'"))
   assert.ok(!source.includes('项目助理'))
   assert.ok(!source.includes('项目专属助理'))
   assert.ok(!source.includes('项目文件夹'))
 })
 
+test('the client exposes only DSH 超级智能体 branding', () => {
+  assert.doesNotMatch(source, /trae/iu, 'no legacy brand name remains in the client')
+  assert.ok(source.includes("const PANEL_LABEL = '超级智能体'"), 'the panel keeps the current product label without a duplicate badge')
+  assert.ok(source.includes("const PANEL_ID = 'superagent'"), 'the native panel keeps its stable entry id')
+})
+
+test('the client uses Host icons and the native composer geometry only', () => {
+  assert.ok(source.includes('IconPluginPinwheelOutlineRegular'), 'the sidebar uses the Host default plugin icon')
+  assert.ok(source.includes('IconSearchOutlineRegular'), 'search uses the Host default icon')
+  assert.equal(source.includes('function Glyph'), false, 'no custom SVG glyph factory remains')
+  assert.doesNotMatch(source, /h\('svg'|<svg/iu, 'the client draws no custom SVG icons')
+  assert.ok(source.includes('.dsa-main .dsa-composer .dsa-card'), 'the composer uses the native card layer')
+  assert.ok(source.includes('width:28px;height:28px'), 'the native tool control is 28px')
+  assert.ok(source.includes('width:34px;height:34px'), 'the native send control is 34px')
+  assert.ok(source.includes('var(--dsw-alias-button-info-fill)'), 'the native send control uses the Host info-fill token')
+})
+
+test('every public page uses DSH 超级智能体 for visible branding and titles', async () => {
+  const publicRoot = path.join(root, 'public')
+  for (const name of await readdir(publicRoot)) {
+    if (!name.endsWith('.html')) continue
+    const html = await readFile(path.join(publicRoot, name), 'utf8')
+    const visible = html.replace(/<script\b[\s\S]*?<\/script>/giu, '').replace(/<style\b[\s\S]*?<\/style>/giu, '')
+      .replace(/<!--[\s\S]*?-->/gu, '').replace(/<[^>]*>/gu, ' ')
+    assert.doesNotMatch(visible, /dsh-superagent|trae/iu, `${name} has no legacy visible brand`)
+    assert.doesNotMatch(visible.replace(/DSH\s+超级智能体/gu, ''), /dsh/iu, `${name} has no shortened visible brand`)
+    assert.match(visible, /DSH\s+超级智能体/u, `${name} names the product`)
+  }
+})
+
+test('page titles, metadata and dynamic script labels use the current product brand', async () => {
+  for (const name of ['console.html', 'mobile.html']) {
+    const html = await readFile(path.join(root, 'public', name), 'utf8')
+    const title = html.match(/<title>([\s\S]*?)<\/title>/iu)?.[1] ?? ''
+    assert.match(title, /超级智能体/u, `${name} title names the current product`)
+    assert.doesNotMatch(title, /superagent|trae/iu, `${name} title has no legacy brand`)
+    for (const match of html.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"[^>]*>/giu)) {
+      assert.doesNotMatch(match[1], /superagent|trae/iu, `${name} metadata has no legacy brand`)
+    }
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/giu)].map(match => match[1]).join('\n')
+    assert.doesNotMatch(scripts, /['"`](?:DSH\s+)?Superagent(?:\s+(?:控制台|回复))?['"`]/iu,
+      `${name} dynamic display strings have no legacy brand`)
+  }
+  const consoleHtml = await readFile(path.join(root, 'public', 'console.html'), 'utf8')
+  assert.ok(consoleHtml.includes('<h1>超级智能体</h1>'))
+  assert.ok(consoleHtml.includes('<h1>连接 超级智能体 控制台</h1>'))
+  assert.ok(consoleHtml.includes("message.role === 'user' ? '你' : '超级智能体'"))
+  assert.ok(consoleHtml.includes("const base = '超级智能体 控制台'"))
+  const mobileHtml = await readFile(path.join(root, 'public', 'mobile.html'), 'utf8')
+  assert.ok(mobileHtml.includes('name="apple-mobile-web-app-title" content="超级智能体"'))
+  assert.ok(mobileHtml.includes("message.role === 'assistant' ? '超级智能体' : '你'"))
+})
+
 test('the compact rail removes duplicate actions and global directories', () => {
   assert.ok(source.includes('call(`/artifacts?${artifactQuery(query)}`)'))
   assert.ok(source.includes("call('/schedules')"))
-  assert.ok(source.includes("label: '概览'") && source.includes("label: '任务'") && source.includes("label: '更多'"))
+  assert.ok(source.includes("'data-rail-search': 'true'"))
+  assert.equal(source.includes("label: '更多'"), false)
+  assert.equal(source.includes("label: '概览'"), false)
   assert.equal(source.includes("label: '运行记录'"), false)
   assert.equal(source.includes("label: '任务拆解'"), false)
   assert.equal(source.includes("label: '自动化规则'"), false)
-  assert.equal(source.includes('dsa-workbench-head'), false, 'the rail has no duplicate close header')
+  assert.ok(source.includes('dsa-workbench-head') === false, 'the rail has no duplicate close header')
+  assert.ok(source.includes('grid-template-columns:repeat(2,minmax(0,1fr))'), 'two tabs share the rail width')
+  assert.ok(source.includes('tasks.length === 1 ? tasks[0]'), 'a single current task expands without a click')
+  assert.ok(source.includes("const projectLabel = project && !/^[\\x00-\\x7f]+$/u.test(project) ? project : ''"), 'English workspace slugs stay out of task rows')
+  assert.ok(source.includes('function DispatchStrip') && source.includes('.dsa-dispatch-strip{display:flex'), 'multiple dispatched sessions use a card strip')
+  assert.ok(source.includes('flex-wrap:wrap') && source.includes('overflow:visible') && source.includes('flex:0 1 236px'), 'narrow dispatch cards wrap instead of scrolling')
+  assert.ok(source.includes('.dsa-workbench-tab[aria-selected=true]{border-bottom-color:'), 'the active tab indicator stays at the bottom')
+  assert.ok(source.includes('.dsa-root:has(.dsa-body[data-rail=open]) .dsa-header{min-height:44px;height:44px}'), 'desktop rail keeps the compact 44px header')
+  assert.ok(source.includes('grid-template-columns:224px minmax(0,1fr) 348px'), 'the desktop workbench keeps a fixed third column')
+  assert.ok(source.includes('.dsa-workbench{grid-column:3;grid-row:1;border-left:1px solid var(--dsh-ws-line-soft)'), 'one workbench divider separates the third column')
+  assert.doesNotMatch(source, /\.dsa-root:has\(\.dsa-body\[data-rail=open\]\)::after/u, 'the rail does not draw a second root divider')
+  assert.ok(!source.includes('querySelector(\'[aria-label="关闭侧栏"]\')'), 'drawer focus never targets the removed close button')
+  assert.ok(source.includes("tabIndex: -1, ref: rootRef"), 'the shell root remains the last-resort focus fallback')
+  assert.ok(source.includes("id: 'decisionSummary'"), 'the default view mounts one authoritative decision summary')
+  assert.ok(source.includes('function TaskList') && source.includes('openTaskSearch'), 'task history opens from the sidebar search button')
+  assert.ok(source.includes('restoreDrawerFocus(trigger, rootRef.current'), 'closing the inspector restores its trigger before considering the root')
+  assert.doesNotMatch(source, /if \(event\.key === 'Escape'\) \{\s*event\.preventDefault\(\)\s*props\.onClose\(\)/u,
+    'the narrow Rail lets Escape reach the layered close handler')
+  assert.ok(source.includes("event.key === 'Tab' && drawer"), 'drawer keyboard focus is trapped while open')
   assert.ok(!source.includes('dsa-hero'))
-  assert.ok(source.includes("'aria-label': '更多输入选项'"))
-  assert.ok(source.includes("'aria-label': '切换工作区'"))
+  assert.ok(source.includes("'aria-label': '添加文件'"))
+  assert.equal(source.includes("'aria-label': '切换工作区'"), false)
+  assert.equal(source.includes('更多输入选项'), false)
   assert.ok(source.includes('dsa-empty-title'))
   assert.ok(!source.includes('沿用最近对话'))
   assert.ok(!source.includes('插入批量清单'))
   assert.ok(!source.includes('contextMode'))
   assert.ok(source.includes('.dsa-composer .dsa-input:focus-visible{outline:none}'), 'the composer overrides the host focus box')
+  assert.ok(source.includes("className: 'dsa-read-receipt'") && source.includes("'已读'"), 'user messages expose a read receipt')
+  assert.equal(source.includes('已送达'), false, 'assistant messages never show a delivery receipt')
   assert.match(source, /\.dsa-msg\{padding:0\}/)
   assert.match(source, /\.dsa-user\{[^}]*margin-bottom:8px/)
   assert.match(source, /\.dsa-assistant\{[^}]*margin-bottom:8px/)
   assert.match(source, /\.dsa-task-receipt\{[^}]*margin:0 0 6px/)
-  assert.match(source, /\.dsa-overview-task\{[^}]*grid-template-columns:minmax\(0,1fr\) 16px/)
-  assert.ok(source.includes("'aria-label': '高级设置'"))
+  assert.match(source, /\.dsa-phase-row\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/)
+  assert.ok(source.includes('function conciseReason'))
+  assert.equal(source.includes('function MoreMenu'), false)
+  assert.equal(source.includes('function MoreHub'), false)
+  assert.equal(source.includes("'aria-label': '高级设置'"), false)
   assert.equal(source.includes('发起任务'), false)
   assert.equal(source.includes("h('h2', null, PANEL_LABEL)"), false)
   assert.ok(source.includes('暂无自动化执行记录'))
@@ -82,13 +162,10 @@ test('the run list is clickable instead of a dead list', () => {
   assert.ok(source.includes('onClick: () => onOpen(task.id, task.parentSessionId ?? task.ownerSessionId)'), 'each run row opens its detail in the correct scope')
   assert.ok(source.includes("className: 'dsa-rowitem'") && source.includes("type: 'button'"), 'run rows are buttons')
   assert.ok(source.includes("waiting ? 'waiting' : task.status"), 'a run waiting on a person turns amber')
-  assert.ok(source.includes("'等你决定'"), 'the waiting row says what it is waiting for')
+  assert.ok(source.includes("'需要处理'"), 'the waiting row says what it is waiting for')
 })
 
-test('the More hub reaches every first-batch integration and reserves second-batch entry points', () => {
-  const labels = ['产物库', '仓库知识', '待办中心', '通知设置', '能力与连接', '记忆中心', '屏幕与控制',
-    '费用', '智能体设置', '设备', '分享', '市场', '云端 Worker']
-  for (const label of labels) assert.ok(source.includes(`label: '${label}'`), `${label} has a native More entry`)
+test('the backend retains first-batch integration contracts without a More menu', () => {
   for (const route of ['/notifications/preferences', '/notifications', '/capabilities', '/memory', '/repo-wiki', '/runtime-view',
     '/evidence?limit=100', '/cost', '/profiles?includeDisabled=true', '/device/status', '/plan-preview',
     '/voice/transcribe', '/shares', '/automations', '/market', '/cloud-worker']) {
@@ -103,7 +180,7 @@ test('the More hub reaches every first-batch integration and reserves second-bat
   assert.ok(source.includes('artifactIds: [artifactId]'), 'artifact sharing names explicit artifact ids')
 })
 
-test('the second-batch More panels expose real actions, confirmations and safe handoffs', () => {
+test('the backend retains second-batch actions, confirmations and safe handoffs', () => {
   for (const action of ['previewAutomation', 'saveAutomation', 'createAutomationFromText', 'automationAction', 'loadAutomationExecutions',
     'shareArtifact', 'removeShare', 'searchMarket', 'marketDetail', 'marketHandoff', 'importMarketSkill',
     'refreshCloudWorker', 'submitCloudWorker', 'cloudWorkerAction', 'openOriginalArtifact', 'continueArtifact',
@@ -117,9 +194,9 @@ test('the second-batch More panels expose real actions, confirmations and safe h
   assert.ok(source.includes("action: 'install-handoff'"), 'market installation stays a handoff')
   assert.ok(source.includes("action: 'from-text', text: description"), 'natural-language automation uses the from-text contract')
   assert.ok(source.includes("action: 'auto', goal: normalizedGoal, project: project ?? null, constraints:"), 'candidate plans use the auto contract')
-  assert.ok(source.includes('workspaceSuggestion') && source.includes('使用推荐') && source.includes('更改'), 'workspace suggestions are actionable')
+  assert.ok(source.includes('workspaceSuggestion') && source.includes('使用推荐'), 'workspace suggestions remain usable without a workspace entry')
   assert.ok(source.includes('approvalRiskView') && source.includes('messageStatusRows'), 'approval and message status translations are wired')
-  assert.ok(source.includes('executed:'), 'handoff results expose whether anything executed')
+  assert.ok(source.includes('已执行：'), 'handoff results expose whether anything executed')
   assert.doesNotMatch(source, /marketInstallCommand\([^)]*\)[\s\S]{0,200}(exec|spawn|fetch)\(/, 'the displayed install command is never executed')
   assert.ok(source.includes('expectedRevision'), 'automation writes carry revisions')
   assert.ok(source.includes('idempotencyKey'), 'manual runs and Worker writes carry idempotency keys')

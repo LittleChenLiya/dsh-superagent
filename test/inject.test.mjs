@@ -52,7 +52,7 @@ async function harness({ steerChild, claimDelayMs = 40 } = {}) {
   const spawned = []
 
   const spawnChild = async spec => {
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       spawned.push(spec.label)
       return {
         childId: 'child-plan',

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dsh-superagent · Workbench</title>
+<title>DSH 超级智能体 · Workbench</title>
 <style>
   :root {
     --bg: #0d1015;
@@ -61,7 +61,7 @@
   .brand { display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .2px; white-space: nowrap; }
   .brand .mark {
     display: inline-grid; place-items: center;
-    width: 24px; height: 24px; border-radius: 6px;
+    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 6px;
     background: linear-gradient(135deg, #2b7fff, #7c5cff);
     color: #fff; font: 700 11px/1 var(--mono); letter-spacing: -.5px;
   }
@@ -83,7 +83,7 @@
     grid-template-columns: 248px minmax(0, 1fr) 320px;
     height: calc(100% - 48px);
   }
-  .sidebar, .editor-pane, .side-pane { min-height: 0; min-width: 0; }
+  .sidebar, .editor-pane, .side-pane { min-height: 0; min-width: 0; max-width: 100%; }
   .sidebar {
     display: flex; flex-direction: column;
     background: var(--panel);
@@ -92,7 +92,7 @@
   .pane-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 12px 8px;
-    font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+    font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
     color: var(--muted);
   }
   .pane-head.small { border-top: 1px solid var(--line-soft); padding-top: 10px; }
@@ -111,9 +111,9 @@
   }
   .row:hover { background: #1a212c; }
   .row.active { background: var(--accent-soft); color: #dbe9ff; }
-  .row .caret { width: 10px; color: var(--faint); font-size: 10px; flex: none; text-align: center; }
+  .row .caret { width: 10px; color: var(--faint); font-size: 11px; flex: none; text-align: center; }
   .row .name { overflow: hidden; text-overflow: ellipsis; }
-  .row .size { margin-left: auto; padding-left: 8px; color: var(--faint); font: 10.5px var(--mono); }
+  .row .size { margin-left: auto; padding-left: 8px; color: var(--faint); font: 11px var(--mono); }
   .tree ul ul { padding-left: 13px; }
   .empty { color: var(--faint); font-size: 12px; padding: 8px 10px; }
 
@@ -132,7 +132,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .pill {
-    font-size: 10px; padding: 1px 7px; border-radius: 999px;
+    font-size: 11px; padding: 1px 7px; border-radius: 999px;
     border: 1px solid var(--line); color: var(--muted); text-transform: lowercase;
   }
   .pill.completed { color: var(--green); border-color: rgba(76,195,138,.35); background: var(--green-soft); }
@@ -154,7 +154,7 @@
   .crumbs { flex: 1; min-width: 0; font: 12px var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crumbs .dir { color: var(--faint); }
   .crumbs .file { color: #e6edf7; }
-  .badges { display: flex; align-items: center; gap: 8px; font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+  .badges { display: flex; align-items: center; gap: 8px; font: 11px var(--mono); color: var(--faint); white-space: nowrap; }
   .badge { border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
   .badge.warn { color: var(--amber); border-color: rgba(227,179,65,.35); }
   #editor {
@@ -228,7 +228,7 @@
     font: 11.5px var(--mono); color: #b9c5d6;
   }
   .change:hover { background: #1a212c; }
-  .change .tag { font-size: 9.5px; letter-spacing: .3px; border-radius: 4px; padding: 1px 5px; border: 1px solid var(--line); color: var(--muted); flex: none; }
+  .change .tag { font-size: 11px; letter-spacing: .3px; border-radius: 4px; padding: 1px 5px; border: 1px solid var(--line); color: var(--muted); flex: none; }
   .change .tag.added { color: var(--green); border-color: rgba(76,195,138,.35); }
   .change .tag.deleted { color: var(--red); border-color: rgba(242,114,125,.35); }
   .change .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -261,7 +261,10 @@
     .topbar { gap: 8px; padding: 0 10px; }
     .brand .sep, .brand .muted, .root { display: none; }
     .status { margin-left: auto; }
-    .layout { grid-template-columns: 132px minmax(0, 1fr); }
+    .layout { grid-template-columns: 112px minmax(0, 1fr); }
+    .sidebar { overflow-x: hidden; }
+    .sidebar .row { padding-inline: 4px; gap: 2px; }
+    .sidebar .row .name { min-width: 0; }
     .sidebar .pane-head { padding-inline: 8px; }
     .editor-head { padding-inline: 10px; gap: 6px; }
     .badges { gap: 4px; }
@@ -271,13 +274,28 @@
     .dirty { margin-right: auto; }
     .confirm-actions { flex-wrap: wrap; }
   }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  :root {
+    --bg: #101011; --panel: #151516; --panel-2: #1d1d1f;
+    --line: #2a2a2c; --line-soft: #222224;
+    --text: #ededed; --muted: #a0a0a3; --faint: #717175;
+    --accent: #5b9dff; --accent-soft: rgba(91,157,255,.12);
+    --green: #52c41a; --green-soft: rgba(82,196,26,.12);
+    --red: #ff6b6b; --red-soft: rgba(255,107,107,.12); --amber: #d9a441;
+  }
+  .layout { grid-template-columns: 224px minmax(0,1fr) 348px; }
+  .sidebar { background: var(--panel); }
+  .editor-pane, .side-pane { background: var(--bg); }
+  .row:hover, .run:hover { background: #202022; }
+  .row.active, .run.active { background: #26262a; }
+  button.primary { background: #f0f0f2; border-color: #f0f0f2; color: #171719; }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="mark">dsh</span>
-    <strong>superagent</strong><span class="sep">/</span><span class="muted">workbench</span>
+    <strong class="mark">DSH 超级智能体</strong><span class="sep">/</span><span class="muted">workbench</span>
   </div>
   <div class="root" id="rootPath">connecting…</div>
   <div class="status offline" id="conn"><span class="dot"></span><span id="connText">connecting</span></div>
@@ -710,7 +728,7 @@
       }
       const goal = document.createElement('div');
       goal.className = 'run-goal';
-      goal.textContent = run.goal || '(no goal)';
+      goal.textContent = run.goal || '未命名任务';
       button.append(top, goal);
       button.addEventListener('click', () => openRun(run.id, button));
       box.appendChild(button);
@@ -721,7 +739,7 @@
     document.querySelectorAll('.run.active').forEach(node => node.classList.remove('active'));
     if (button) button.classList.add('active');
     state.activeRun = runId;
-    $('sideTitle').textContent = 'Run ' + String(runId).slice(-12);
+    $('sideTitle').textContent = '任务详情';
     const body = $('sideBody');
     body.textContent = '';
     const loading = document.createElement('div');
@@ -733,7 +751,7 @@
       body.textContent = '';
       const head = document.createElement('div');
       head.className = 'side-title';
-      head.textContent = (run.goal || '(no goal)');
+      head.textContent = (run.goal || '未命名任务');
       body.appendChild(head);
       const changes = run.changes && Array.isArray(run.changes.files) ? run.changes.files : null;
       if (!changes) {

@@ -179,7 +179,7 @@ test('goal mode stops on the round whose acceptance command passes', async () =>
   assert.equal(checks[0].exitCode, 0)
   assert.equal(hasMatchingCheckReceipt(finished.id, 1, checks[0]), true)
   assert.equal(hasMatchingCheckReceipt(finished.id, 1, { ...checks[0], exitCode: 1 }), false)
-  assert.match(finished.report, /# Goal achieved/)
+  assert.match(finished.report, /# 目标已达成/)
   assert.equal(notifications.length, 1)
 })
 
@@ -199,7 +199,7 @@ test('a failed round feeds what is missing into the next round, which then passe
         return { childId: `child-${rounds}`, result: Promise.resolve(completed('wrote a broken answer')), dispose: async () => {} }
       }
       // The second round must be told what failed, not given the same task.
-      assert.match(spec.prompt, /Previous round \(round 1\) did not meet the acceptance conditions/)
+      assert.match(spec.prompt, /上一轮（第 1 轮）没有满足验收条件/)
       assert.match(spec.prompt, /\[answer\] answer\.txt contains "fixed"/)
       await fsp.writeFile(path.join(cwd, 'answer.txt'), 'fixed', 'utf8')
       return { childId: `child-${rounds}`, result: Promise.resolve(completed('fixed the answer')), dispose: async () => {} }
@@ -222,7 +222,7 @@ test('a failed round feeds what is missing into the next round, which then passe
   assert.equal(finished.goalMode.rounds[0].achieved, false)
   assert.equal(finished.goalMode.rounds[0].failed[0].id, 'answer')
   assert.equal(finished.goalMode.rounds[1].achieved, true)
-  assert.match(finished.report, /Tried:/)
+  assert.match(finished.report, /已尝试：/)
   // No notification before the run settled, not even after the failed round.
   assert.deepEqual(notificationSnapshots, [0, 0])
   assert.equal(notifications.length, 1)
@@ -252,7 +252,7 @@ test('the goal budget stops the loop instead of starting another round', async (
   assert.equal(finished.goalMode.stop.reason, 'budget')
   assert.equal(finished.goalMode.achieved, false)
   assert.notEqual(finished.status, 'completed')
-  assert.match(finished.report, /stopped: budget reached/)
+  assert.match(finished.report, /已停止：已达到预算/)
   assert.equal(notifications.length, 1)
 })
 
@@ -279,7 +279,7 @@ test('the same failing condition twice in a row, with changes in between, is no 
   assert.equal(finished.goalMode.stop.reason, 'no-progress')
   assert.equal(finished.goalMode.rounds[1].streak, 2)
   assert.equal(finished.goalMode.rounds[0].changed, true)
-  assert.match(finished.report, /no progress: the same acceptance condition failed again/)
+  assert.match(finished.report, /没有进展：同一验收条件再次失败/)
 })
 
 test('a round that changed nothing stalls immediately instead of burning another round', async () => {
@@ -301,7 +301,7 @@ test('a round that changed nothing stalls immediately instead of burning another
   assert.equal(finished.goalMode.rounds.length, 1)
   assert.equal(finished.goalMode.rounds[0].changed, false)
   assert.equal(finished.goalMode.stop.reason, 'no-changes')
-  assert.match(finished.report, /no progress: the round changed nothing/)
+  assert.match(finished.report, /没有进展：本轮未改变工作区/)
 })
 
 test('max rounds is a hard stop of its own', async () => {
@@ -364,8 +364,8 @@ test('machine checks carry real exit codes; conditions without a check stay mode
 test('model-only acceptance is judged by an independent child and labeled', async () => {
   const cwd = await makeWorkspace()
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-accept') {
-      assert.match(spec.prompt, /Conditions only you can judge/)
+    if (spec.label === '超级智能体-验收') {
+      assert.match(spec.prompt, /只能由你判断的条件/)
       assert.match(spec.prompt, /\[evidence\] the report cites the file it changed/)
       return completed('{"achieved":true,"failed":[],"next":""}')
     }
@@ -392,7 +392,7 @@ test('model-only acceptance is judged by an independent child and labeled', asyn
   const check = finished.goalMode.rounds[0].checks[0]
   assert.equal(check.source, 'model')
   assert.equal(check.ok, true)
-  assert.equal(spawner.calls.filter(call => call.label === 'superagent-accept').length, 1)
+  assert.equal(spawner.calls.filter(call => call.label === '超级智能体-验收').length, 1)
 })
 
 test('an open human question parks the goal before acceptance', async () => {
@@ -406,17 +406,17 @@ test('an open human question parks the goal before acceptance', async () => {
   const saved = await store.read(run.id)
   assert.equal(saved.goalMode.achieved, false)
   assert.equal(saved.goalMode.stop.reason, 'needs-decision')
-  assert.equal(spawner.calls.some(call => call.label === 'superagent-accept'), false)
+  assert.equal(spawner.calls.some(call => call.label === '超级智能体-验收'), false)
 })
 
 test('a single-worker text goal is judged on its output without a copied prompt', async () => {
   let judgedReport
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       return completed('{"subtasks":[{"title":"Write the example","prompt":"Write one plain-text example"}]}')
     }
-    if (spec.label === 'superagent-accept') {
-      judgedReport = spec.prompt.split('Round 1 report:\n')[1].split('\n\nConditions')[0]
+    if (spec.label === '超级智能体-验收') {
+      judgedReport = spec.prompt.split('第 1 轮报告：\n')[1].split('\n\n只能由你判断的条件：')[0]
       return completed('{"achieved":true,"failed":[],"next":""}')
     }
     return completed('Ready for customers.')
@@ -433,8 +433,8 @@ test('a single-worker text goal is judged on its output without a copied prompt'
 
 test('goal mode is off by default: one plan, no rounds, no acceptance child', async () => {
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') {
-      assert.doesNotMatch(spec.prompt, /Acceptance conditions/)
+    if (spec.label === '超级智能体-规划') {
+      assert.doesNotMatch(spec.prompt, /验收条件/)
       return completed(JSON.stringify({ subtasks: [{ title: 'one', prompt: 'do the thing' }] }))
     }
     return completed(`result for ${spec.label}`)
@@ -448,7 +448,7 @@ test('goal mode is off by default: one plan, no rounds, no acceptance child', as
   assert.equal(finished.status, 'completed')
   assert.equal(finished.goalMode, null)
   assert.equal(finished.plan.mode, 'planned')
-  assert.deepEqual(spawner.calls.map(call => call.label), ['superagent-plan', 'superagent-1'])
+  assert.deepEqual(spawner.calls.map(call => call.label), ['超级智能体-规划', '超级智能体-执行-1'])
   assert.equal(notifications.length, 1)
 })
 
@@ -489,7 +489,7 @@ test('the tool refuses acceptance without goal_mode and maps the goal flags thro
       { goal: 'do a thing', acceptance: [{ text: 'done' }] },
       { agent: { id: 'session-1' } },
     )
-    assert.match(rejected, /^\[error\] acceptance is only read in goal mode/)
+    assert.match(rejected, /^\[error\] acceptance 只在目标模式下读取/)
 
     const started = await tools.get('superagent_start').execute(
       {
@@ -505,7 +505,7 @@ test('the tool refuses acceptance without goal_mode and maps the goal flags thro
       { agent: { id: 'session-1' } },
     )
     assert.doesNotMatch(started, /\[error/)
-    assert.match(started, /goal mode: round 1\/1 — achieved/)
+    assert.match(started, /目标模式：第 1\/1 轮 — 已达成/)
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome

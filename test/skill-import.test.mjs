@@ -288,6 +288,59 @@ test('duplicate and concurrent imports never overwrite an existing Skill', async
   assert.equal((await fsp.readdir(path.join(second.skillsDir, 'safe-skill'))).filter(name => name === 'skill.json').length, 1)
 })
 
+test('import writes only a staging directory and atomically publishes the final Skill', async t => {
+  const { source, skillsDir } = await fixture(t, { files: { 'references/guide.md': '# Guide\n' } })
+  const originalWrite = fsp.writeFile
+  let observedStaging = false
+  t.mock.method(fsp, 'writeFile', async (file, ...args) => {
+    if (path.basename(file) === 'SKILL.md') {
+      const entries = await fsp.readdir(skillsDir)
+      assert.equal(entries.some(name => name === 'safe-skill'), false, 'final directory must not exist during staging')
+      assert.ok(entries.some(name => name.startsWith('.import-safe-skill-') && name.endsWith('.tmp')))
+      observedStaging = true
+    }
+    return originalWrite(file, ...args)
+  })
+  const record = await importLocalSkill(source, { skillsDir })
+  assert.equal(observedStaging, true)
+  assert.equal(record.directory, path.join(skillsDir, 'safe-skill'))
+  assert.deepEqual(await fsp.readdir(skillsDir), ['safe-skill'])
+})
+
+test('a failed staged import cleans up without publishing a partial Skill', async t => {
+  const { source, skillsDir } = await fixture(t)
+  const originalWrite = fsp.writeFile
+  t.mock.method(fsp, 'writeFile', async (file, ...args) => {
+    if (path.basename(file) === 'skill.json') throw new Error('injected manifest write failure')
+    return originalWrite(file, ...args)
+  })
+  await assert.rejects(importLocalSkill(source, { skillsDir }), /injected manifest write failure/)
+  assert.deepEqual(await fsp.readdir(skillsDir), [])
+})
+
+test('a staging directory swapped for a junction is refused before publication', async t => {
+  const { source, skillsDir, base } = await fixture(t)
+  const outside = path.join(base, 'outside')
+  await fsp.mkdir(outside)
+  await fsp.writeFile(path.join(outside, 'keep.txt'), 'outside sentinel')
+  const originalWrite = fsp.writeFile
+  t.mock.method(fsp, 'writeFile', async (file, ...args) => {
+    const result = await originalWrite(file, ...args)
+    if (path.basename(file) === 'skill.json') {
+      const staging = path.dirname(file)
+      const displaced = `${staging}.displaced`
+      await fsp.rename(staging, displaced)
+      await symlinkOrSkip(t, outside, staging)
+    }
+    return result
+  })
+  await rejectsCode(() => importLocalSkill(source, { skillsDir }), 'DESTINATION_CHANGED')
+  assert.equal(await exists(path.join(skillsDir, 'safe-skill')), false)
+  assert.deepEqual(await fsp.readdir(outside), ['keep.txt'])
+  assert.equal(await fsp.readFile(path.join(outside, 'keep.txt'), 'utf8'), 'outside sentinel')
+  assert.deepEqual((await fsp.readdir(skillsDir)).filter(name => name === 'safe-skill'), [])
+})
+
 test('disabled state persists and enabling a Skill still never executes it', async t => {
   const { source, skillsDir, base } = await fixture(t)
   const importer = createSkillImporter({ skillsDir })

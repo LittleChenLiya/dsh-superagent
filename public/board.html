@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>任务看板 · dsh-superagent</title>
+<title>任务看板 · DSH 超级智能体</title>
 <style>
   :root {
     color-scheme: light;
@@ -42,6 +42,10 @@
   button, input, textarea, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
 
   .shell { max-width: 1280px; margin: 0 auto; padding: 20px 24px 56px; }
   header.top {
@@ -95,6 +99,15 @@
   main { margin-top: 18px; }
   .view[hidden] { display: none !important; }
 
+  .board-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .board-home .panel { padding: 14px 16px; }
+  .board-home h2 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .home-list { display: grid; gap: 6px; }
+  .home-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); text-align: left; }
+  .home-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-empty { color: var(--muted); font-size: 12px; }
+  @media (max-width: 700px) { .board-home { grid-template-columns: 1fr; } }
+
   .board-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 940px) { .board-grid { grid-template-columns: 1fr; } }
 
@@ -110,18 +123,31 @@
   .panel-head .hint { margin-left: auto; color: var(--faint); font-size: 12px; }
 
   .run-list { max-height: calc(100vh - 230px); overflow: auto; }
-  .run-item {
-    display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
-    background: transparent; padding: 13px 16px; transition: background .12s ease;
+  .run-group { border-bottom: 1px solid var(--line); }
+  .run-group:last-child { border-bottom: 0; }
+  .run-group > h3, .run-group > summary {
+    margin: 0; padding: 11px 16px 7px; color: var(--muted); font-size: 12px; font-weight: 600;
   }
-  .run-item:last-child { border-bottom: 0; }
-  .run-item:hover { background: var(--panel-2); }
+  .run-group > summary { cursor: pointer; }
+  .session-group > h4 { margin: 0; padding: 10px 16px 4px; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+  .run-card { border-bottom: 1px solid var(--line); }
+  .run-card:last-child { border-bottom: 0; }
+  .run-item {
+    display: block; width: 100%; text-align: left; border: 0;
+    background: transparent; padding: 13px 16px 7px; transition: background .12s ease;
+  }
+  .run-card:hover { background: var(--panel-2); }
   .run-item[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
   .run-item .goal {
     font-weight: 600; font-size: 13.5px; line-height: 1.4; margin: 0 0 7px;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .run-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; color: var(--faint); font-size: 11.5px; align-items: center; }
+  .next-step { margin: 0 12px 8px; padding: 9px 10px; border-radius: 9px; background: var(--warn-soft); }
+  .next-step p { margin: 0 0 7px; color: #57483a; font-size: 12.5px; }
+  .next-step strong { color: var(--ink); }
+  .next-step .btn { width: 100%; }
+  .phase-progress { padding: 0 16px 11px; color: var(--muted); font-size: 11.5px; }
 
   .pill {
     display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
@@ -138,8 +164,15 @@
 
   .detail { min-height: 320px; }
   .detail-head { padding: 18px 20px 16px; border-bottom: 1px solid var(--line); }
-  .detail-head .goal { margin: 0 0 10px; font-size: 16px; line-height: 1.45; word-break: break-word; }
+  .detail-head .goal {
+    margin: 0 0 10px; font-size: 16px; line-height: 1.45; word-break: break-word;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .breadcrumb { margin: 0 0 7px; color: var(--muted); font-size: 12px; }
+  .breadcrumb span { color: var(--faint); }
   .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .detail-facts { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .detail-facts summary { cursor: pointer; }
   .stat-row { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; color: var(--muted); font-size: 12.5px; }
   .stat-row b { color: var(--ink); font-weight: 600; }
   .stat-row .mono { font-family: var(--mono); font-size: 12px; }
@@ -191,6 +224,11 @@
   .explain.bad p { color: #6b3b37; }
   .explain .why { margin-top: 4px; color: var(--muted); }
   .explain .acts { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .error-card { margin: 12px 14px 0; padding: 11px 12px; border-radius: 10px; background: var(--bad-soft); border: 1px solid #efcbc7; }
+  .error-card h4 { margin: 0 0 3px; color: #6b3b37; font-size: 13px; }
+  .error-card p { margin: 0; color: #6b3b37; font-size: 12.5px; }
+  .error-card .why { margin-top: 3px; color: var(--muted); }
+  .error-card .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   details.raw { margin-top: 9px; }
   details.raw summary { cursor: pointer; color: var(--faint); font-size: 11.5px; }
   details.raw pre {
@@ -202,6 +240,15 @@
   }
   .empty strong { display: block; color: var(--ink); font-size: 14px; margin-bottom: 4px; }
   .empty .emoji { font-size: 22px; margin-bottom: 8px; }
+  .acceptance { margin: 14px; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .acceptance table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 12.5px; }
+  .acceptance th, .acceptance td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .acceptance th { background: var(--panel-2); color: var(--muted); font-weight: 600; }
+  .acceptance tr:last-child td { border-bottom: 0; }
+  .acceptance .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  .artifact-path { font-family: var(--mono); font-size: 11.5px; }
+  .acceptance-note { margin: 0; padding: 0 10px 10px; color: var(--muted); font-size: 11.5px; }
+  .acceptance-note summary { cursor: pointer; }
 
   .inbox-list { display: flex; flex-direction: column; gap: 12px; }
   .inbox-card {
@@ -303,6 +350,26 @@
   .gate .row { display: flex; gap: 8px; margin-top: 12px; }
   .gate .err { color: var(--bad); font-size: 12.5px; margin-top: 10px; min-height: 18px; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+  /* DSH workspace palette: neutral three-column shell shared with the client panel. */
+  :root {
+    color-scheme: dark;
+    --bg: #101011; --panel: #171718; --panel-2: #1d1d1f;
+    --ink: #ededed; --muted: #a0a0a3; --faint: #717175;
+    --line: #2a2a2c; --line-strong: #3a3a3f;
+    --accent: #5b9dff; --accent-soft: rgba(91,157,255,.12);
+    --ok: #52c41a; --ok-soft: rgba(82,196,26,.12);
+    --warn: #d9a441; --warn-soft: rgba(217,164,65,.12);
+    --bad: #ff6b6b; --bad-soft: rgba(255,107,107,.12);
+    --idle: #8d8d93; --idle-soft: #242426;
+    --radius: 10px; --radius-sm: 8px; --shadow: none;
+  }
+  body { background: var(--bg); color: var(--ink); }
+  .shell { max-width: none; padding: 0 24px 32px; }
+  header.top { min-height: 44px; padding: 8px 0 12px; }
+  .logo { background: #262629; box-shadow: inset 0 0 0 1px #353538; }
+  .conn, nav.tabs, .panel, .home-item, .tpl-card { box-shadow: none; }
+  .field input:focus, .field textarea:focus, .answer-box textarea:focus { background: var(--panel-2); outline-color: var(--accent); }
+  .modal .body pre { background: #121214; }
 </style>
 </head>
 <body>
@@ -312,7 +379,7 @@
       <div class="logo" aria-hidden="true"></div>
       <div>
         <h1>任务看板</h1>
-        <p>dsh-superagent · 谁在做什么，什么在等你</p>
+        <p>DSH 超级智能体 · 谁在做什么，什么在等你</p>
       </div>
     </div>
     <div class="top-spacer"></div>
@@ -331,12 +398,16 @@
 
   <main>
     <section class="view" id="view-board" role="tabpanel" aria-labelledby="tab-board">
+      <div class="board-home">
+        <section class="panel"><h2>待我处理</h2><div class="home-list" id="home-attention"></div></section>
+        <section class="panel"><h2>最近交付</h2><div class="home-list" id="home-delivery"></div></section>
+      </div>
       <div class="board-grid">
         <aside class="panel">
-          <div class="panel-head"><h2>最近的运行</h2><span class="hint" id="run-count"></span></div>
+          <div class="panel-head"><h2>会话与进度</h2><span class="hint" id="run-count"></span></div>
           <div class="run-list" id="run-list"></div>
         </aside>
-        <section class="panel detail" id="detail">
+        <section class="panel detail detail-compact" id="detail">
           <div class="empty"><strong>正在读取运行</strong>看板会自己刷新，不需要手动点。</div>
         </section>
       </div>
@@ -562,6 +633,7 @@
 
   function applySnapshot(snapshot) {
     state.snapshot = snapshot;
+    renderHome();
     renderRunList();
     renderInbox();
     renderTemplates();
@@ -582,39 +654,126 @@
     }
   }
 
-  function renderRunList() {
-    const list = $('run-list');
-    const runs = state.snapshot?.runs || [];
-    if (runs.length === 0) {
-      list.innerHTML = '<div class="empty"><strong>还没有运行</strong>去「模板」发起第一次，或者让助手调用 superagent_start。</div>';
-      return;
-    }
-    list.innerHTML = runs.map(run => `
-      <button class="run-item" aria-current="${run.id === state.selectedRunId}" data-run="${esc(run.id)}">
+  function runNeedsAttention(run) {
+    return run.status !== 'completed' && (Number(run.attentionCount) > 0 || Boolean(run.explanation) || Boolean(run.preflight?.blocked));
+  }
+
+  function runCardHtml(run) {
+    const counts = run.counts || {};
+    const total = counts.total || (run.subtasks || []).length || 0;
+    const completed = counts.completed || 0;
+    const explanation = run.status === 'completed' ? null : run.explanation;
+    const needsAttention = runNeedsAttention(run);
+    const current = (run.subtasks || []).find(item => item.status === 'running');
+    const nextStep = explanation?.what || (run.preflight?.blocked ? '补齐缺失能力后重跑未启动的子任务。'
+      : needsAttention ? '查看这次运行，处理待回答的问题。'
+        : current ? `继续当前子任务：${current.title}`
+          : run.active ? '等待当前阶段完成，结果会送到这里。'
+            : run.status === 'completed' ? '验收交付文件，确认结果是否可用。' : '打开详情，继续未完成的工作。');
+    const action = explanation?.action || (needsAttention ? { kind: 'review', label: '去处理' }
+      : run.active ? { kind: 'detail', label: '查看进度' }
+        : run.status === 'completed' ? { kind: 'report', label: '查看报告' }
+          : { kind: 'resume', label: '继续未完成的工作' });
+    return `<div class="run-card">
+      <button class="run-item" type="button" aria-current="${run.id === state.selectedRunId}" data-run="${esc(run.id)}">
         <p class="goal">${esc(run.goal)}</p>
         <div class="run-meta">
           ${runPill(run)}
           <span>${esc(fmtDuration(run.elapsedMs))}</span>
-          <span>${run.counts.completed || 0}/${run.counts.total} 完成</span>
-          ${run.attentionCount ? '<span>· ' + run.attentionCount + ' 个待答</span>' : ''}
+          ${run.attentionCount ? '<span>' + Number(run.attentionCount) + ' 项待处理</span>' : ''}
         </div>
-      </button>`).join('');
+      </button>
+      <div class="next-step"><p><strong>下一步：</strong>${esc(nextStep)}</p>${actionButton(action, run, explanation?.subtaskKey || '')}</div>
+      <div class="phase-progress">阶段 ${completed} / ${total} 完成</div>
+    </div>`;
+  }
+
+  function runBucket(run) {
+    if (runNeedsAttention(run)) return 'attention';
+    if (run.active || ['queued', 'planning', 'running', 'aggregating'].includes(run.status)) return 'background';
+    return 'recent';
+  }
+
+  function runGroupKey(run) {
+    const group = run.group;
+    const groupId = typeof group === 'object' && group ? group.id || group.name : group;
+    return { key: run.sessionId || groupId || '', label: groupId || (run.sessionId ? '会话 ' + run.sessionId : '') };
+  }
+
+  function sidebarGroupHtml(title, runs) {
+    if (!runs.length) return '';
+    const grouped = new Map();
+    for (const run of runs) {
+      const group = runGroupKey(run);
+      if (!group.key) continue;
+      if (!grouped.has(group.key)) grouped.set(group.key, { label: group.label, runs: [] });
+      grouped.get(group.key).runs.push(run);
+    }
+    const sessions = [...grouped.values()].map(group => `<section class="session-group"><h4>${esc(group.label)}</h4>${group.runs.map(runCardHtml).join('')}</section>`).join('');
+    const looseRuns = runs.filter(run => !runGroupKey(run).key);
+    const loose = looseRuns.length ? `<details class="ungrouped" data-group-key="${esc(title)}"><summary>未分组 · ${looseRuns.length}</summary>${looseRuns.map(runCardHtml).join('')}</details>` : '';
+    return `<section class="run-group"><h3>${title} · ${runs.length}</h3>${sessions}${loose}</section>`;
+  }
+
+  function renderHome() {
+    const runs = state.snapshot?.runs || [];
+    const attention = runs.filter(runNeedsAttention);
+    const deliveries = runs.filter(run => run.status === 'completed')
+      .sort((left, right) => (Date.parse(right.finishedAt) || 0) - (Date.parse(left.finishedAt) || 0)).slice(0, 3);
+    const attentionHtml = attention.length ? attention.map(run => `<button class="home-item" type="button" data-run="${esc(run.id)}"><span>${esc(run.goal)}</span><b>去处理</b></button>`).join('')
+      : '<div class="home-empty">现在没有待你处理的事。</div>';
+    const deliveryHtml = deliveries.length ? deliveries.map(run => `<button class="home-item" type="button" data-report="${esc(run.id)}"><span>${esc(run.goal)}</span><b>预览报告</b></button>`).join('')
+      : '<div class="home-empty">完成的报告会出现在这里。</div>';
+    $('home-attention').innerHTML = attentionHtml;
+    $('home-delivery').innerHTML = deliveryHtml;
+    $('home-attention').querySelectorAll('[data-run]').forEach(button => button.addEventListener('click', () => {
+      state.selectedRunId = button.dataset.run; state.detail = null; state.detailSig = ''; renderRunList(); renderDetailIfNeeded(true); loadDetail();
+    }));
+    $('home-delivery').querySelectorAll('[data-report]').forEach(button => button.addEventListener('click', () => showReport(button.dataset.report)));
+  }
+
+  function renderRunList() {
+    const list = $('run-list');
+    const runs = state.snapshot?.runs || [];
+    const active = document.activeElement;
+    const focusRun = active?.dataset?.run || null;
+    const focusAction = active?.dataset?.act ? { act: active.dataset.act, run: active.dataset.runId, sub: active.dataset.sub } : null;
+    const focusGroup = active?.tagName === 'SUMMARY' ? active.closest('details')?.dataset.groupKey : null;
+    const openGroups = new Set([...list.querySelectorAll('details.ungrouped[open]')].map(node => node.dataset.groupKey));
+    if (runs.length === 0) {
+      list.innerHTML = '<div class="empty"><strong>还没有运行</strong>去「模板」发起第一次，或者从左侧选择会话查看进度。</div>';
+      return;
+    }
+    const buckets = { attention: [], background: [], recent: [] };
+    for (const run of runs) buckets[runBucket(run)].push(run);
+    list.innerHTML = sidebarGroupHtml('待我处理', buckets.attention)
+      + sidebarGroupHtml('后台运行', buckets.background)
+      + sidebarGroupHtml('最近会话', buckets.recent);
+    list.querySelectorAll('details.ungrouped').forEach(node => { node.open = openGroups.has(node.dataset.groupKey); });
+    if (focusRun) list.querySelector('[data-run="' + CSS.escape(focusRun) + '"]')?.focus({ preventScroll: true });
+    else if (focusAction) list.querySelector('[data-act="' + CSS.escape(focusAction.act) + '"][data-run-id="' + CSS.escape(focusAction.run || '') + '"][data-sub="' + CSS.escape(focusAction.sub || '') + '"]')?.focus({ preventScroll: true });
+    else if (focusGroup) list.querySelector('details.ungrouped[data-group-key="' + CSS.escape(focusGroup) + '"] summary')?.focus({ preventScroll: true });
     list.querySelectorAll('[data-run]').forEach(button => {
       button.addEventListener('click', () => {
-        state.selectedRunId = button.dataset.run;
+        const runId = button.dataset.run;
+        state.selectedRunId = runId;
         state.detail = null;
         state.detailSig = '';
         renderRunList();
+        list.querySelector('[data-run="' + CSS.escape(runId) + '"]')?.focus({ preventScroll: true });
         renderDetailIfNeeded(true);
         loadDetail();
       });
+    });
+    list.querySelectorAll('[data-act]').forEach(button => {
+      button.addEventListener('click', () => onAction(button.dataset.act, button.dataset.runId, button.dataset.sub || ''));
     });
   }
 
   function renderDetailIfNeeded(force) {
     const run = (state.snapshot?.runs || []).find(item => item.id === state.selectedRunId);
     if (!run) {
-      $('detail').innerHTML = '<div class="empty"><strong>还没有选中运行</strong>左侧点一次运行，这里会显示每条子任务的进度。</div>';
+      $('detail').innerHTML = '<div class="empty"><strong>从左侧选择一个会话</strong>这里会显示目标、进度和待你处理的详情。</div>';
       return;
     }
     const sig = JSON.stringify(run.subtasks.map(s => [s.key, s.status, s.attempts, s.tokens, s.finishedAt]));
@@ -628,69 +787,114 @@
     const detail = state.detail && state.detail.run.id === run.id ? state.detail : null;
     const capacity = state.snapshot?.capabilities || {};
     const explanation = run.explanation;
+    const subtasks = detail?.subtasks || run.subtasks || [];
     const parts = [];
     parts.push(`<div class="detail-head">
+      <nav class="breadcrumb" aria-label="面包屑">任务看板 <span>/</span> ${esc(run.goal)}</nav>
       <p class="goal">${esc(run.goal)}</p>
       <div class="detail-actions">
         ${runPill(run)}
         ${run.active && capacity.answer ? '<button class="btn danger" id="run-cancel">停止这次运行</button>' : ''}
-        ${!run.active && capacity.answer ? '<button class="btn" id="run-resume">继续未完成的工作</button>' : ''}
+        ${!run.active && run.status !== 'completed' && capacity.answer ? '<button class="btn" id="run-resume">继续未完成的工作</button>' : ''}
         <button class="btn ghost" id="run-report">${detail && detail.report ? '查看最终报告' : '刷新详情'}</button>
       </div>
+      <details class="detail-facts"><summary>运行信息</summary>
       <div class="stat-row">
         <span>建立于 <b>${esc(fmtTime(run.createdAt))}</b></span>
         <span>耗时 <b>${esc(fmtDuration(run.elapsedMs))}</b></span>
         <span>tokens <b class="mono">${esc(fmtTokens(run.tokens))}</b></span>
         <span>花费 <b class="mono">${esc(fmtCost(run.cost))}</b></span>
         <span>子任务 <b>${run.counts.completed || 0}/${run.counts.total} 完成</b></span>
-      </div>
+      </div></details>
       ${run.preflight && run.preflight.blocked ? `<div class="explain bad" style="margin-top:14px"><h4>有 ${run.preflight.blocked} 条子任务缺少能力，没有启动</h4><p>它们在下面标成「缺少能力，未启动」，补上工具后可以单独重跑。</p></div>` : ''}
     </div>`);
 
+    const seenErrors = new Set();
     if (explanation && run.status !== 'completed') {
       parts.push(errorBlock(explanation, run, null));
+      seenErrors.add(errorIdentity(explanation));
     }
 
-    if (!run.subtasks.length) {
-      parts.push('<div class="empty"><strong>还没有拆出子任务</strong>运行可能还在规划，或规划没有产出可用步骤。</div>');
+    if (!subtasks.length) {
+      parts.push('<div class="empty"><strong>还没有拆出子任务</strong>运行可能还在规划，或规划没有产出可用步骤；可以刷新详情查看。</div>');
     } else {
-      parts.push('<div class="cards">' + run.subtasks.map(subtask => cardHtml(run, subtask, capacity)).join('') + '</div>');
+      parts.push('<div class="cards">' + subtasks.map(subtask => {
+        const repeated = subtask.explanation && seenErrors.has(errorIdentity(subtask.explanation));
+        if (subtask.explanation) seenErrors.add(errorIdentity(subtask.explanation));
+        return cardHtml(run, subtask, capacity, repeated);
+      }).join('') + '</div>');
     }
+    const acceptance = acceptanceTableHtml(run, subtasks);
+    if (acceptance) parts.push(acceptance);
     const el = $('detail');
     el.innerHTML = parts.join('');
     wireDetail(run);
   }
 
+  function errorIdentity(explanation) {
+    return JSON.stringify([explanation?.code, explanation?.title, explanation?.what, explanation?.why, explanation?.detail]);
+  }
+
   function errorBlock(explanation, run, subtask) {
-    const tone = explanation.code === 'needs-review' || explanation.code === 'blocked' ? '' : ' bad';
     const subKey = subtask?.key || explanation.subtaskKey || '';
-    return `<div class="explain${tone}" style="margin:12px 14px 0">
-      <h4>${esc(explanation.title)}</h4>
-      <p>${esc(explanation.what)}</p>
-      <p class="why">${esc(explanation.why)}</p>
+    const raw = explanation.detail || run.error || '没有更多技术详情；可复制诊断信息检查运行状态。';
+    return `<div class="error-card" role="alert" data-run-id="${esc(run.id)}" data-sub="${esc(subKey)}">
+      <h4>${esc(explanation.title || '这一步需要处理')}</h4>
+      <p>${esc(explanation.what || explanation.why || '运行已暂停，当前进度已保留。')}</p>
+      ${explanation.why && explanation.what ? `<p class="why">${esc(explanation.why)}</p>` : ''}
       <div class="acts">
         ${actionButton(explanation.action, run, subKey)}
-        <button class="btn ghost" data-diagnostics="${esc(run.id)}" data-sub="${esc(subKey)}">复制诊断信息</button>
+        <button class="btn ghost" data-act="diagnostics" data-run-id="${esc(run.id)}" data-sub="${esc(subKey)}">复制诊断信息</button>
       </div>
-      ${explanation.detail ? `<details class="raw"><summary>原始错误（给技术同学看）</summary><pre>${esc(explanation.detail)}</pre></details>` : ''}
+      <details class="raw"><summary>技术详情</summary><pre>${esc(raw)}</pre></details>
     </div>`;
   }
 
   function actionButton(action, run, subKey) {
     if (!action) return '';
+    const identity = `data-run-id="${esc(run.id)}" data-sub="${esc(subKey)}"`;
     const map = {
-      retry: { label: action.label || '重试', attrs: `data-act="retry" data-run="${esc(run.id)}" data-sub="${esc(subKey)}"` },
-      rerun: { label: action.label || '重跑这一条', attrs: `data-act="rerun" data-run="${esc(run.id)}" data-sub="${esc(subKey)}"` },
-      config: { label: action.label || '查看配置说明', attrs: 'data-act="config"' },
-      model: { label: action.label || '检查模型配置', attrs: 'data-act="config"' },
-      review: { label: action.label || '去验收', attrs: 'data-act="review"' },
+      retry: { label: action.label || '重试', attrs: `data-act="retry" ${identity}` },
+      rerun: { label: action.label || '重跑这一条', attrs: `data-act="rerun" ${identity}` },
+      config: { label: action.label || '查看配置说明', attrs: `data-act="config" ${identity}` },
+      model: { label: action.label || '检查模型配置', attrs: `data-act="config" ${identity}` },
+      review: { label: action.label || '去处理', attrs: `data-act="review" ${identity}` },
+      detail: { label: action.label || '查看进度', attrs: `data-act="detail" ${identity}` },
+      report: { label: action.label || '查看报告', attrs: `data-act="report" ${identity}` },
+      resume: { label: action.label || '继续未完成的工作', attrs: `data-act="resume" ${identity}` },
     };
     const item = map[action.kind];
     if (!item) return '';
     return `<button class="btn primary" ${item.attrs}>${esc(item.label)}</button>`;
   }
 
-  function cardHtml(run, subtask, capacity) {
+  function acceptanceTableHtml(run, subtasks) {
+    const rows = [];
+    for (const subtask of subtasks) {
+      const deliverables = Array.isArray(subtask.deliverables) ? subtask.deliverables.filter(Boolean) : [];
+      if (!deliverables.length) continue;
+      const check = subtask.deliverableCheck || {};
+      const summary = check.checked != null
+        ? `已检查 ${check.checked} 项 · 通过 ${check.verified || 0} · 失败 ${check.failed || 0} · 待确认 ${check.unverified || 0}`
+        : (deliverables.map(item => typeof item === 'string' ? item : item.status).filter(Boolean).join(' · ') || '待验收');
+      rows.push(`<tr data-sub-row="${esc(subtask.key)}">
+        <td>${esc(run.goal)}</td>
+        <td>${deliverables.map(item => `<div class="artifact-path">${esc(typeof item === 'string' ? item : item.path || item.name || '(未命名产物)')}</div>`).join('')}</td>
+        <td>${esc(summary)}</td>
+      </tr>`);
+    }
+    if (!rows.length) return '';
+    return `<section class="acceptance" aria-label="目标产物验收">
+      <table><thead><tr><th>目标</th><th>产物</th><th>验收</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+      <div class="acts">
+        <button class="btn primary" data-act="accept-all" data-run-id="${esc(run.id)}" disabled title="当前看板 API 尚不支持验收写回">全部接受</button>
+        <button class="btn" data-act="return-one" data-run-id="${esc(run.id)}" data-sub="${esc(subtasks.find(item => Array.isArray(item.deliverables) && item.deliverables.length)?.key || '')}" disabled title="当前看板 API 尚不支持退回子任务">退回这一条</button>
+      </div>
+      <details class="acceptance-note"><summary>验收写回边界</summary>当前看板 API 尚未接入验收写回；宿主内任务详情可提交验收决定。</details>
+    </section>`;
+  }
+
+  function cardHtml(run, subtask, capacity, suppressError = false) {
     const taskName = key => esc(run.subtasks.find(item => item.key === key)?.title || key);
     const deps = subtask.dependsOn.length
       ? `<span>依赖 ${subtask.dependsOn.map(taskName).join('、')}</span>` : '';
@@ -723,14 +927,14 @@
         </div>
       </div>
       ${subtask.skipReason ? `<div class="explain"><h4>为什么没跑</h4><p>${esc(subtask.skipReason)}</p></div>` : ''}
-      ${subtask.explanation ? errorBlock(subtask.explanation, run, subtask) : ''}
+      ${subtask.explanation && !suppressError ? errorBlock(subtask.explanation, run, subtask) : ''}
     </article>`;
   }
 
   function wireDetail(run) {
     const el = $('detail');
     el.querySelectorAll('[data-act]').forEach(button => {
-      button.addEventListener('click', () => onAction(button.dataset.act, button.dataset.run || run.id, button.dataset.sub || ''));
+      button.addEventListener('click', () => onAction(button.dataset.act, button.dataset.run || button.dataset.runId || run.id, button.dataset.sub || ''));
     });
     const cancel = $('run-cancel');
     if (cancel) cancel.addEventListener('click', () => cancelRun(run.id));
@@ -746,7 +950,21 @@
     if (act === 'output') return showOutput(runId, subKey);
     if (act === 'config') return showConfigHelp(runId, subKey);
     if (act === 'review') { switchTab('inbox'); return; }
+    if (act === 'report') return showReport(runId);
+    if (act === 'resume') return resumeRun(runId);
+    if (act === 'detail') {
+      state.selectedRunId = runId;
+      state.detail = null;
+      state.detailSig = '';
+      renderRunList();
+      renderDetailIfNeeded(true);
+      return loadDetail();
+    }
     if (act === 'diagnostics') return copyDiagnostics(runId, subKey);
+    if (act === 'accept-all' || act === 'return-one') {
+      toast(act === 'accept-all' ? '当前看板 API 不支持验收写回，运行状态未改变。' : '当前看板 API 不支持退回子任务，运行状态未改变。');
+      return;
+    }
   }
 
   async function loadDetail() {
@@ -795,7 +1013,7 @@
   }
 
   async function rerunSubtask(runId, subKey) {
-    if (!subKey) { toast('这条失败不属于某一条子任务，先点「继续未完成的工作」', true); return; }
+    if (!subKey) return resumeRun(runId);
     const key = 'rerun:' + runId + ':' + subKey;
     if (state.busy.has(key)) return;
     state.busy.add(key);
@@ -837,8 +1055,10 @@
 
   async function showReport(runId) {
     let detail = state.detail && state.detail.run.id === runId ? state.detail : null;
-    if (!detail) await loadDetail();
-    detail = state.detail && state.detail.run.id === runId ? state.detail : null;
+    if (!detail) {
+      try { detail = await api('/api/board/runs/' + encodeURIComponent(runId)); }
+      catch (error) { toast(error.message, true); return; }
+    }
     if (!detail?.report) {
       openModal('最终报告', '<div class="empty">这次运行还没有最终报告。</div>');
       return;
@@ -912,12 +1132,24 @@
     }
   }
 
+  let modalReturnFocus = null;
+  function modalFocusables() {
+    return [...$('modal').querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+  }
   function openModal(title, html) {
+    if ($('modal').hidden) modalReturnFocus = document.activeElement;
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = html;
     $('modal').hidden = false;
+    $('shell').inert = true;
+    $('modal-close').focus();
   }
-  function closeModal() { $('modal').hidden = true; }
+  function closeModal() {
+    if ($('modal').hidden) return;
+    $('modal').hidden = true;
+    $('shell').inert = false;
+    if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
+  }
 
   // ---------- inbox ----------
 
@@ -1066,7 +1298,8 @@
     state.templateId = id;
     renderTemplates();
     renderTemplateForm();
-    $('tpl-form-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    $('tpl-form-panel').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
   }
 
   function renderTemplateForm() {
@@ -1166,7 +1399,14 @@
       if (event.target === $('modal')) closeModal();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') closeModal();
+      if ($('modal').hidden) return;
+      if (event.key === 'Escape') { closeModal(); return; }
+      if (event.key !== 'Tab') return;
+      const items = modalFocusables();
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
     $('tpl-start').addEventListener('click', startTemplate);
 

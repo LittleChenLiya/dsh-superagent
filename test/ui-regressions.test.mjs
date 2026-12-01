@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fsp from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
+import { requiredTokenRoleMatches } from '../qa/token-gate.mjs'
 
 const publicUrl = name => new URL(`../public/${name}`, import.meta.url)
 
@@ -341,8 +342,28 @@ test('workbench asks before discarding dirty text and cancellation performs no r
 
 test('workbench narrow layout keeps editor actions inside the viewport', async () => {
   const { html } = await pageScript('workbench.html')
-  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 132px minmax\(0, 1fr\)/)
+  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 112px minmax\(0, 1fr\)/)
+  assert.match(html, /@media \(max-width: 600px\)[\s\S]*?\.sidebar \{ overflow-x: hidden/)
   assert.match(html, /@media \(max-width: 600px\)[\s\S]*?\.editor-actions \{ flex-wrap: wrap/)
+})
+
+test('artifact loading disables stale clickable results', async () => {
+  const source = await fsp.readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(source, /disabled: model\.artifactsLoading/)
+  assert.doesNotMatch(source, /artifacts: \[\], artifactsLoading: true/)
+})
+
+test('console and board expose accessible drawers, dialogs and safe previews', async () => {
+  const consolePage = await pageScript('console.html')
+  assert.match(consolePage.html, /const item = el\('button', `hist-item/)
+  assert.match(consolePage.script, /drawerFocusables/)
+  assert.match(consolePage.script, /reportDialogEl\.addEventListener\('close'/)
+  assert.match(consolePage.script, /ext === 'pdf'[\s\S]*?previewFrame\(url\)/)
+  assert.match(consolePage.script, /此文件类型不支持在线预览/)
+  const boardPage = await pageScript('board.html')
+  assert.match(boardPage.script, /function modalFocusables/)
+  assert.match(boardPage.script, /\$\('shell'\)\.inert = true/)
+  assert.match(boardPage.script, /modalReturnFocus\?\.isConnected/)
 })
 
 test('board hides the token gate after a successful connection', async () => {
@@ -505,7 +526,7 @@ test('console keeps an optimistic message pending when the send response beats t
 test('console exposes a current-generation stop that calls the session cancel endpoint', async () => {
   const { html, script } = await pageScript('console.html')
   assert.ok(html.includes('id="stopCurrent"'), 'the current-generation stop button must exist')
-  assert.ok(html.includes('停止全部任务线'), 'the background stop button must say what it stops')
+  assert.ok(html.includes('停止全部目标'), 'the background stop button must say what it stops')
   assert.ok(script.includes("stopCurrentEl.addEventListener('click', stopCurrentGeneration)"), 'the current stop button must be wired')
 
   const block = script.match(/  function syncStop[\s\S]*?(?=  function stepLabel)/)
@@ -598,4 +619,22 @@ test('console keeps the background task-line stop separate from current generati
     '/api/console/runs/background-1/cancel',
     '/api/console/runs/background-2/cancel',
   ])
+})
+
+test('Host token gate ignores absent optional surfaces but fails present mismatches', () => {
+  const home = {
+    background: true, mainBackground: true, composer: true, border: true,
+    primaryText: true, secondaryText: true, accent: true,
+    userBubble: null, assistantCard: null, tertiaryText: null, caption: null,
+    success: true, error: true,
+  }
+  assert.equal(requiredTokenRoleMatches(home), true)
+  assert.equal(requiredTokenRoleMatches({ ...home, success: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, userBubble: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, background: false }), false)
+  assert.equal(requiredTokenRoleMatches({ ...home, accent: null }), false)
+  assert.equal(requiredTokenRoleMatches({}), false)
+  assert.equal(requiredTokenRoleMatches({ success: null }), false)
+  const { accent, ...missingAccent } = home
+  assert.equal(requiredTokenRoleMatches(missingAccent), false)
 })

@@ -450,17 +450,17 @@ async function realOrchestrator(state, { attention = false } = {}) {
   const spawnChild = async spec => {
     const childId = `child-${++seq}`
     let result
-    if (spec.label === 'superagent-plan') {
+    if (spec.label === '超级智能体-规划') {
       result = Promise.resolve(completed(JSON.stringify({
         subtasks: [{ title: 'A', prompt: 'do A' }],
       })))
-    } else if (spec.label === 'superagent-1' && attention) {
+    } else if (spec.label === '超级智能体-执行-1' && attention) {
       result = Promise.resolve(completed(
         'Everything I could do is done.\n\n'
         + '```attention\n{"question":"Which region?","options":["eu","us"],"reason":"the reports disagree"}\n```',
       ))
     } else {
-      result = Promise.resolve(completed(spec.label === 'superagent-aggregate' ? 'final report' : 'worker result'))
+      result = Promise.resolve(completed(spec.label === '超级智能体-汇总' ? 'final report' : 'worker result'))
     }
     return { childId, result, dispose: async () => {} }
   }
@@ -770,13 +770,14 @@ test('attention answers reach the same orchestrator.answer path as superagent_an
           reportTruncated: false,
         }))
       },
-      answer: async ({ runId, attentionId, answer }) => {
+      answer: async ({ runId, attentionId, answer, note }) => {
         answerResult = await runtime.orchestrator.answer(
           runId,
           attentionId,
           answer,
           { id: sessionId },
           'Asia/Shanghai',
+          note,
         )
         return {
           runId,
@@ -793,6 +794,7 @@ test('attention answers reach the same orchestrator.answer path as superagent_an
       runId: run.id,
       attentionId: question.id,
       answer: 'eu',
+      note: '保留欧盟市场',
     })
     assert.equal(answered.status, 200)
     assert.equal(answered.json.data.attentionId, question.id)
@@ -801,6 +803,7 @@ test('attention answers reach the same orchestrator.answer path as superagent_an
     assert.equal(answerResult.attention.answer, 'eu')
     assert.ok(answerResult.attention.answeredAt, 'the answer must be recorded by orchestrator.answer')
     assert.equal(answerResult.attentionId, question.id)
+    assert.match(answerResult.followup.text, /保留欧盟市场/)
     assert.equal(answered.json.data.attentionId, question.id)
     await runtime.orchestrator.status(run.id, 10)
   } finally {

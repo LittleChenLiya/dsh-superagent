@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -114,6 +115,39 @@ function planInput(overrides = {}) {
     ...overrides,
   }
 }
+
+test('concurrent processes serialize loads and never overwrite another creator plan', async () => {
+  const h = await harness()
+  try {
+    const moduleUrl = new URL('../lib/schedule.js', import.meta.url).href
+    const script = `
+      import { createScheduler } from ${JSON.stringify(moduleUrl)};
+      const scheduler = createScheduler({ stateFile: process.argv[1],
+        orchestrator: { start: async () => ({ id: 'run', status: 'running' }), status: async () => null } });
+      const created = await scheduler.create({ name: process.argv[2], goal: 'check',
+        everyMinutes: 30, ownerSessionId: 'session-owner' });
+      process.stdout.write(created.id);
+    `
+    const ids = await Promise.all(Array.from({ length: 6 }, (_, index) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '--eval', script, h.stateFile, `plan-${index}`],
+        { stdio: ['ignore', 'pipe', 'pipe'] })
+      let output = ''
+      let error = ''
+      child.stdout.on('data', chunk => { output += chunk })
+      child.stderr.on('data', chunk => { error += chunk })
+      child.on('error', reject)
+      child.on('close', code => code === 0 ? resolve(output) : reject(new Error(error || `child exited ${code}`)))
+    })))
+    assert.equal(new Set(ids).size, 6)
+    const plans = await h.scheduler.list()
+    assert.equal(plans.length, 6, 'every creator must reload the latest state under the file lock')
+    assert.deepEqual(plans.map(plan => plan.name).sort(), Array.from({ length: 6 }, (_, i) => `plan-${i}`))
+    const reloaded = JSON.parse(await fsp.readFile(h.stateFile, 'utf8'))
+    assert.equal(reloaded.plans.length, 6)
+  } finally {
+    await h.cleanup()
+  }
+})
 
 test('create, list, pause, resume, delete, and survive a host restart', async () => {
   const h = await harness({ now: '2026-11-15T00:00:00Z' })
@@ -874,7 +908,7 @@ test('a session that can call schedule_create gets a handoff, not a plugin timer
       cron: '0 9 * * 1-5',
       timezone: 'Asia/Shanghai',
     }, { agent: agentWithHostSchedule() })
-    assert.match(out, /handoff/)
+    assert.match(out, /交接/)
     assert.match(out, /schedule_create/)
     assert.match(out, /DTSTART;TZID=Asia\/Shanghai:\d{8}T\d{6}/)
     assert.match(out, /RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0/)

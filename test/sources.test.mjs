@@ -195,6 +195,39 @@ test('a signed GitHub delivery reaches only its bound task and phase, and a repl
   }
 })
 
+test('project A source events never execute automation scoped to project B or another instance', async () => {
+  const { base, store } = await fixture('sources-automation-scope')
+  const router = routerStub()
+  const localProjects = [{ name: 'A', cwd: 'workspace-a' }, { name: 'B', cwd: 'workspace-b' }]
+  const localTasks = [{ id: 'task-a', project: 'workspace-a', title: 'A', status: 'running', routed: true,
+    phases: [{ id: 'p1', title: 'P', status: 'pending' }] }]
+  const rules = ['workspace-a', 'workspace-b'].map(project => ({ id: `rule-${project}`, enabled: true, project,
+    trigger: { type: 'source', source: 'github', instanceId: project === 'workspace-a' ? 'gh' : 'other' },
+    action: { type: 'followup', taskId: 'task-a', prompt: project } }))
+  rules.push({ id: 'rule-global', enabled: true, trigger: { type: 'source', source: 'github' }, action: { type: 'task' } })
+  const executed = []
+  const ingress = createSourceIngress({ store, router, config: githubConfig,
+    catalog: async () => ({ projects: localProjects, tasks: localTasks }),
+    automationStore: { list: async () => rules, listExecutions: async () => [],
+      recordExecution: async ruleId => ({ id: `exec-${ruleId}` }) },
+    executeAutomation: async input => { executed.push(input) } })
+  await ingress.bind({ source: 'github', objectId: 'github:101:issue:7', project: 'workspace-a',
+    taskId: 'task-a', phaseId: 'p1' })
+  const server = await serve(ingress)
+  try {
+    const body = JSON.stringify(issuePayload())
+    const response = await fetch(`${server.url}/hooks/github`, { method: 'POST', headers: githubHeaders('scope-1', body), body })
+    assert.equal(response.status, 202)
+    await ingress.flush()
+    assert.deepEqual(executed.map(input => input.rule.id).sort(), ['rule-global', 'rule-workspace-a'])
+    assert.equal(router.calls.length, 0)
+    assert.equal((await store.snapshot()).counts.dispatched, 1)
+  } finally {
+    await server.close()
+    await fsp.rm(base, { recursive: true, force: true })
+  }
+})
+
 test('unsigned, revoked and unbound deliveries never reach the router', async () => {
   const { base, store } = await fixture('sources-guards')
   const router = routerStub()

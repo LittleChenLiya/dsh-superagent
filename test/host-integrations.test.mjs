@@ -193,7 +193,7 @@ test('planner preset automatically falls back when the host has no agentPresets 
   const subagents = {
     async startActivation(spec) {
       specs.push(spec)
-      const text = spec.label === 'superagent-plan'
+      const text = spec.label === '超级智能体-规划'
         ? JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] })
         : 'done'
       return { childId: `child-${spec.label}`, result: Promise.resolve(completed(text)), dispose: async () => {} }
@@ -202,7 +202,7 @@ test('planner preset automatically falls back when the host has no agentPresets 
   const host = await mount(t, { subagents })
   const started = await host.execute('superagent_start', { goal: 'one small task', wait_seconds: 5 }, owner(host.temporary))
   assert.doesNotMatch(started, /^\[error\]/, started)
-  assert.equal(specs.some(spec => spec.label === 'superagent-plan'), true)
+  assert.equal(specs.some(spec => spec.label === '超级智能体-规划'), true)
   assert.equal(specs.some(spec => spec.request?.agentPreset === 'planner'), false)
 })
 
@@ -218,7 +218,7 @@ test('capability preflight intersects parent tools with the selected child prese
   const subagents = {
     async startActivation(spec) {
       specs.push(spec)
-      const text = spec.label === 'superagent-plan'
+      const text = spec.label === '超级智能体-规划'
         ? JSON.stringify({ subtasks: [{ id: 'w1', title: 'Browse', prompt: 'inspect the site', requires: ['browser'] }] })
         : 'done'
       return { childId: `child-${spec.label}`, result: Promise.resolve(completed(text)), dispose: async () => {} }
@@ -246,9 +246,9 @@ test('capability preflight intersects parent tools with the selected child prese
   assert.equal(finished.preflight.toolCount, 1)
   assert.equal(finished.preflight.degraded, 1)
   assert.deepEqual(finished.subtasks[0].missingCapabilities, ['browser'])
-  const worker = specs.find(spec => spec.label === 'superagent-1')
+  const worker = specs.find(spec => spec.label === '超级智能体-执行-1')
   assert.equal(worker.request.agentPreset, 'worker')
-  assert.match(worker.request.prompt[0].text, /does not have: browser/)
+  assert.match(worker.request.prompt[0].text, /本次运行缺少：browser/)
 })
 
 test('the default guard keeps runtime tools available to workers', async t => {
@@ -303,8 +303,8 @@ test('direct preflight removes browser tools forbidden by the guard', async t =>
   assert.equal(finished.preflight.degraded, 1)
   assert.deepEqual(finished.subtasks[0].missingCapabilities, ['browser'])
   assert.equal(specs.length, 1)
-  assert.match(specs[0].request.prompt[0].text, /Capability limitation:/)
-  assert.match(specs[0].request.prompt[0].text, /does not have: browser/)
+  assert.match(specs[0].request.prompt[0].text, /能力限制：/)
+  assert.match(specs[0].request.prompt[0].text, /本次运行缺少：browser/)
 })
 
 test('auto isolation probes the selected plain project instead of trusting the git host', async t => {
@@ -325,7 +325,7 @@ test('auto isolation probes the selected plain project instead of trusting the g
     config: { workspaceIsolation: 'auto', workspaceRoot: repo, maxParallel: 3, attempts: 1 },
     subagents: {
       async startActivation(spec) {
-        if (spec.label === 'superagent-plan') {
+        if (spec.label === '超级智能体-规划') {
           return {
             childId: 'child-plan',
             result: Promise.resolve(completed(JSON.stringify({
@@ -536,7 +536,7 @@ test('workspaceProvider=host uses host worktrees.create and restores the parent 
     services,
     config: { workspaceIsolation: true, workspaceProvider: 'host', workspaceRoot: repository },
     subagents: directSubagents(spec => {
-      if (spec.label === 'superagent-direct') spawned.push(spec)
+      if (spec.label === '超级智能体-执行') spawned.push(spec)
     }),
   })
   services.worktrees = worktrees

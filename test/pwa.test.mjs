@@ -349,7 +349,21 @@ test('mobile HTML has a strict hash-based CSP, viewport, install prompt and SW r
   assert.match(html, /beforeinstallprompt/)
   assert.match(html, /installEvent\.prompt\(\)/)
   assert.match(html, /serviceWorker\.register\('\/sw\.js', \{ scope: '\/' \}\)/)
+  assert.match(html, /<meta name="apple-mobile-web-app-title" content="超级智能体">/)
+  assert.match(html, /<title>DSH 超级智能体移动执行台<\/title>/)
+  assert.match(html, /<div class="brand-text"><strong>DSH 超级智能体<\/strong>/)
   assert.match(html, /无法连接执行服务/)
+})
+
+test('mobile polling preserves answer drafts and an open artifact detail', async () => {
+  const script = mobileScript(await read('mobile.html'))
+  assert.match(script, /answerDrafts: \{\}/)
+  assert.match(script, /state\.answerDrafts\[draftKey\] = input\.value/)
+  assert.match(script, /delete state\.answerDrafts\[/)
+  assert.match(script, /preserveArtifactDetail = name === 'artifacts' && Boolean\(state\.artifactDetail\)/)
+  assert.match(script, /if \(!preserveArtifactDetail\) loading\(container\)/)
+  assert.match(script, /else renderArtifacts\(data\)/)
+  assert.match(script, /data-answer-draft/)
 })
 
 test('mobile API is an explicit device-scope allowlist with no privileged entry points', async () => {
@@ -443,7 +457,7 @@ test('mobile consumes read APIs, sends messages and answers approvals without HT
   assert.equal(elements.get('connection').textContent, '已连接')
   assert.match(elements.get('session-list').textContent, /session-1/)
   assert.equal(elements.get('session-list').querySelectorAll('img').length, 0)
-  assert.match(elements.get('chat-log').textContent, /Superagent/)
+  assert.match(elements.get('chat-log').textContent, /超级智能体/)
   assert.match(elements.get('chat-log').textContent, /<script>globalThis\.pwned=1<\/script>/)
   assert.equal(elements.get('chat-log').querySelectorAll('img').length, 0)
 
@@ -517,7 +531,7 @@ test('mobile renders authoritative router assistant replies and reconciles optim
   elements.get('token-input').value = deviceToken
   await elements.get('token-form').dispatch('submit')
   assert.match(elements.get('chat-log').textContent, /权威助手回复/)
-  assert.match(elements.get('chat-log').textContent, /Superagent/)
+  assert.match(elements.get('chat-log').textContent, /超级智能体/)
 
   elements.get('chat-input').value = 'new question'
   const sending = elements.get('chat-form').dispatch('submit')

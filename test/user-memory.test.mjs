@@ -268,12 +268,12 @@ test('the second run reads what the first run stored, and it reaches the prompt'
     const store = memoryStore()
     const userMemory = createUserMemory(root)
     const { spawnChild, calls } = makeSpawner(async spec => {
-      if (spec.label === 'superagent-plan') {
+      if (spec.label === '超级智能体-规划') {
         return completed(JSON.stringify({
           subtasks: [{ title: 'A', prompt: 'do A' }, { title: 'B', prompt: 'do B' }],
         }))
       }
-      if (spec.label === 'superagent-aggregate') {
+      if (spec.label === '超级智能体-汇总') {
         return completed([
           '# Done',
           '',
@@ -315,7 +315,7 @@ test('the second run reads what the first run stored, and it reaches the prompt'
 
     const second = await orchestrator.start({ goal: 'add a retry policy to the worker', parentSessionId: 's1', parent: { id: 's1' } })
     await orchestrator.status(second.id, 10)
-    const plans = calls.filter(call => call.label === 'superagent-plan')
+    const plans = calls.filter(call => call.label === '超级智能体-规划')
     const prompt = plans[plans.length - 1].prompt
     assert.match(prompt, /User profile learned across tasks/)
     assert.match(prompt, /no mid-task progress reports; only the final result/)
@@ -329,7 +329,7 @@ test('without the profile enabled the prompts and the state directory are unchan
   await withRoot(async root => {
     const store = memoryStore()
     const { spawnChild, calls } = makeSpawner(async spec => {
-      if (spec.label === 'superagent-plan') {
+      if (spec.label === '超级智能体-规划') {
         return completed(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }, { title: 'B', prompt: 'do B' }] }))
       }
       return completed('done')

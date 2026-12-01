@@ -84,7 +84,7 @@ test('the panel refuses every request without the one-time token', async () => {
     assert.equal(pageWithoutToken.status, 401)
     const page = await fetch(`${panel.url}/?token=${encodeURIComponent(panel.token)}`)
     assert.equal(page.status, 200)
-    assert.match(await page.text(), /dsh-superagent/)
+    assert.match(await page.text(), /DSH 超级智能体/)
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/)
 
     const discovery = JSON.parse(await fsp.readFile(path.join(state, 'workbench.json'), 'utf8'))

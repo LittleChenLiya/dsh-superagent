@@ -71,7 +71,7 @@ test('machine checks are passed or failed only when their durable receipt matche
   assert.equal(card.receiptStatus, 'verified')
   assert.equal(card.at, AT)
   assert.equal(card.basis.summary, 'all tests passed')
-  assert.deepEqual(card.basis.details.slice(0, 3), ['command: npm test', 'exit code: 0', 'duration ms: 42'])
+  assert.deepEqual(card.basis.details.slice(0, 3), ['命令：npm test', '退出码：0', '耗时毫秒：42'])
   assert.equal(card.confidence.level, 'verified')
   assert.deepEqual(card.confidence.rules, ['machine-result-with-matching-receipt'])
   assert.match(card.confidence.explanation, /not a statistical probability/)

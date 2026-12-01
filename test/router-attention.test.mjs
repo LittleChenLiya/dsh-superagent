@@ -95,6 +95,27 @@ async function settled(router, what = 'router queue to drain') {
 const receipts = (messages, taskId) => messages.filter(message =>
   message.id?.startsWith(`result-${taskId}-`) && message.taskId === taskId)
 
+test('request id replay is idempotent only for the same normalized message and plan', async () => {
+  const { state } = await fixture('superagent-request-id')
+  const executed = []
+  const { boot, stopAll } = harness({ state, projects: [], tasks: [],
+    classify: context => ({ action: 'task', title: context.input }),
+    execute: async command => { executed.push(command); return { text: 'done' } } })
+  try {
+    const router = boot()
+    const first = { id: 'same-request-1', text: '  Translate   this  ', intent: 'task' }
+    assert.deepEqual(await router.submit(first), { accepted: true, id: first.id })
+    assert.deepEqual(await router.submit({ ...first, text: 'Translate this' }), { accepted: true, id: first.id })
+    await assert.rejects(router.submit({ ...first, text: 'A different request' }),
+      error => error.code === 'REQUEST_ID_CONFLICT')
+    await settled(router)
+    assert.equal(executed.length, 1)
+    assert.equal((await router.getCommand(first.id)).text, 'Translate   this')
+  } finally {
+    await stopAll()
+  }
+})
+
 test('new tasks default to direct execution and only explicit complex work is planned', async () => {
   const { base, state } = await fixture('superagent-direct-routing')
   const executed = []
@@ -784,6 +805,57 @@ test('candidate request-id replay survives restart without another dispatch and 
     await assert.rejects(router.submit(changed), error => error.code === 'REQUEST_ID_CONFLICT')
     assert.equal(executions, 1)
     assert.deepEqual((await router.getCommand(candidate.input.id)).candidatePlan, candidate.preview.inputSnapshot)
+  } finally {
+    await stopAll()
+    await fsp.rm(base, { recursive: true, force: true })
+  }
+})
+
+test('a retryable partial dispatch stays pending and resumes from its ledger', async () => {
+  const { base, state } = await fixture('superagent-partial-dispatch')
+  let attempts = 0
+  const dispatched = []
+  const { boot, stopAll } = harness({
+    state, projects: [], tasks: [],
+    classify: () => ({ action: 'task' }),
+    execute: async (_decision, _data, { ledger = {}, recordDispatch } = {}) => {
+      attempts += 1
+      const created = []
+      for (let index = 0; index < 2; index += 1) {
+        if (ledger[index]?.goalId) {
+          created.push(ledger[index].goalId)
+          continue
+        }
+        if (index === 1 && attempts === 1) {
+          await recordDispatch({ index, status: 'error', retryable: true, message: 'transient create failure' })
+          throw new Error('transient create failure')
+        }
+        const goalId = `goal-${index}`
+        dispatched.push(goalId)
+        await recordDispatch({ index, status: 'created', goalId })
+        created.push(goalId)
+      }
+      return { text: '已拆成 2 个会话。', taskIds: created, receipt: 'registered' }
+    },
+  })
+  const router = boot()
+  try {
+    const input = { id: 'partial-dispatch-1', text: '两个独立任务', project: null, intent: 'task' }
+    await router.submit(input)
+    await until(async () => {
+      const command = await router.getCommand(input.id)
+      return command?.dispatch?.[1]?.status === 'error'
+    }, 'partial dispatch ledger error')
+    assert.equal((await router.snapshot()).pending, 1, 'retryable dispatch must remain pending')
+
+    const snapshot = await settled(router)
+    const command = await router.getCommand(input.id)
+    assert.equal(command.done, true)
+    assert.equal(command.dispatch[0].goalId, 'goal-0')
+    assert.equal(command.dispatch[1].goalId, 'goal-1')
+    assert.ok(attempts >= 2, 'the same command must be retried')
+    assert.deepEqual(dispatched, ['goal-0', 'goal-1'], 'completed items must not be dispatched twice')
+    assert.equal(snapshot.messages.filter(message => message.id === `reply-${input.id}`).length, 1)
   } finally {
     await stopAll()
     await fsp.rm(base, { recursive: true, force: true })

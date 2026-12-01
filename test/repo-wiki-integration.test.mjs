@@ -16,7 +16,7 @@ async function mount(options = {}) {
     subagents: {
       async startActivation(spec) {
         prompts.push(spec)
-        const text = spec.label === 'superagent-plan'
+        const text = spec.label === '超级智能体-规划'
           ? JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] })
           : 'done'
         return {

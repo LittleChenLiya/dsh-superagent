@@ -74,6 +74,33 @@ test('an unreadable breaker fails closed instead of being treated as an expired 
   await assert.rejects(acquireFileLock(file), /stale lock breaker/)
 })
 
+test('a transient unreadable breaker is retried before failing closed', async t => {
+  const file = await tempLock(t)
+  const stale = { pid: 4321, hostname: 'another-host', at: '2020-01-01T00:00:00.000Z', token: 'stale' }
+  await fsp.writeFile(file, `${JSON.stringify(stale)}\n`)
+  await fsp.writeFile(`${file}.break`, `${JSON.stringify(stale)}\n`)
+  const originalReadFile = fsp.readFile
+  let failures = 2
+  fsp.readFile = async (target, ...args) => {
+    if (target === `${file}.break` && failures > 0) {
+      failures--
+      const error = new Error('transient sharing violation')
+      error.code = 'EPERM'
+      throw error
+    }
+    return originalReadFile(target, ...args)
+  }
+  let release
+  try {
+    release = await acquireFileLock(file)
+  } finally {
+    fsp.readFile = originalReadFile
+  }
+  assert.ok(release)
+  assert.equal(failures, 0)
+  await release()
+})
+
 test('a busy breaker makes release fail loudly instead of leaking the lock silently', async t => {
   const file = await tempLock(t)
   const release = await acquireFileLock(file)

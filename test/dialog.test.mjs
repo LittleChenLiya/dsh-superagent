@@ -114,7 +114,7 @@ test('only an observed tool gate creates a browser handoff', async () => {
 test('routed work investigates a routine question and continues within the same phase', async () => {
   const questions = ['应按什么规则判定最近敌人所在的战场侧？', '是否有指定的镜头覆盖边界或构图标准？']
   const spawner = makeSpawner(spec => {
-    if (spec.label === 'superagent-accept') return completed('{"achieved":true,"failed":[]}')
+    if (spec.label === '超级智能体-验收') return completed('{"achieved":true,"failed":[]}')
     if (spec.prompt.includes('Investigate and resolve these work items yourself:')) {
       assert.ok(spec.prompt.includes(questions[0]))
       return completed('Reused the map lanes and camera anchors; test evidence verifies the base and play area are both visible.')
@@ -132,7 +132,7 @@ test('routed work investigates a routine question and continues within the same 
   assert.equal(saved.goalMode.achieved, true)
   assert.equal(saved.goalMode.rounds.length, 2)
   assert.deepEqual(saved.attention?.items ?? [], [])
-  assert.equal(spawner.calls.filter(call => call.label === 'superagent-accept').length, 1)
+  assert.equal(spawner.calls.filter(call => call.label === '超级智能体-验收').length, 1)
 })
 
 test('a material choice with checked context remains actionable in routed work', async () => {
@@ -182,8 +182,8 @@ test('a follow-up sent mid-run reaches the aggregation, not the children already
   let release
   const released = new Promise(resolve => { release = resolve })
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(PLAN_TWO)
-    if (spec.label === 'superagent-aggregate') return completed('merged report that follows the instruction')
+    if (spec.label === '超级智能体-规划') return completed(PLAN_TWO)
+    if (spec.label === '超级智能体-汇总') return completed('merged report that follows the instruction')
     bothRunning.hit()
     await released
     return completed(`findings from ${spec.label}`)
@@ -197,12 +197,12 @@ test('a follow-up sent mid-run reaches the aggregation, not the children already
   assert.equal(added.followup.id, 'f1')
   assert.equal(added.followup.appliedAt, null, 'nothing has picked it up yet')
   assert.equal(added.effect.boundary, 'next-subtask-or-aggregator')
-  assert.match(added.effect.detail, /already running or finished keep their results/)
+  assert.match(added.effect.detail, /已经运行或完成的子任务保留原结果/)
 
   // The two children were spawned before the instruction existed, so neither
   // prompt may contain it: claiming otherwise is the lie this feature avoids.
   const workerPrompts = spawner.calls
-    .filter(call => /^superagent-\d$/.test(call.label))
+    .filter(call => /^超级智能体-执行-\d+$/.test(call.label))
     .map(call => call.prompt)
   assert.equal(workerPrompts.length, 2)
   for (const prompt of workerPrompts) assert.doesNotMatch(prompt, /Also cover the EU market/)
@@ -210,8 +210,8 @@ test('a follow-up sent mid-run reaches the aggregation, not the children already
   release()
   const finished = await orchestrator.status(run.id, 5)
   assert.equal(finished.status, 'completed')
-  const aggregate = spawner.calls.find(call => call.label === 'superagent-aggregate')
-  assert.match(aggregate.prompt, /Instructions the user added while this run was in progress/)
+  const aggregate = spawner.calls.find(call => call.label === '超级智能体-汇总')
+  assert.match(aggregate.prompt, /用户在运行期间追加的指令/)
   assert.match(aggregate.prompt, /- Also cover the EU market\./)
   assert.equal(finished.followups.length, 1)
   assert.equal(finished.followups[0].appliedAtStage, 'aggregator')
@@ -223,9 +223,9 @@ test('a follow-up reaches a subtask that has not started yet and records that la
   let release
   const released = new Promise(resolve => { release = resolve })
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(PLAN_TWO)
-    if (spec.label === 'superagent-aggregate') return completed('merged')
-    if (spec.label === 'superagent-1') {
+    if (spec.label === '超级智能体-规划') return completed(PLAN_TWO)
+    if (spec.label === '超级智能体-汇总') return completed('merged')
+    if (spec.label === '超级智能体-执行-1') {
       firstRunning.open()
       await released
       return completed('A done')
@@ -241,8 +241,8 @@ test('a follow-up reaches a subtask that has not started yet and records that la
 
   const finished = await orchestrator.status(run.id, 5)
   assert.equal(finished.status, 'completed')
-  assert.doesNotMatch(spawner.calls.find(call => call.label === 'superagent-1').prompt, /Prefer primary sources/)
-  assert.match(spawner.calls.find(call => call.label === 'superagent-2').prompt, /- Prefer primary sources\./)
+  assert.doesNotMatch(spawner.calls.find(call => call.label === '超级智能体-执行-1').prompt, /Prefer primary sources/)
+  assert.match(spawner.calls.find(call => call.label === '超级智能体-执行-2').prompt, /- Prefer primary sources\./)
   assert.equal(finished.followups[0].appliedAtStage, 'subtask-2')
 })
 
@@ -251,8 +251,8 @@ test('an instruction arriving while the report is written is recorded as never a
   let release
   const released = new Promise(resolve => { release = resolve })
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(PLAN_TWO)
-    if (spec.label === 'superagent-aggregate') {
+    if (spec.label === '超级智能体-规划') return completed(PLAN_TWO)
+    if (spec.label === '超级智能体-汇总') {
       aggregating.open()
       await released
       return completed('final report')
@@ -266,7 +266,7 @@ test('an instruction arriving while the report is written is recorded as never a
 
   const added = await orchestrator.followup(run.id, 'Mention the risk section.', parent)
   assert.equal(added.effect.boundary, 'next-round')
-  assert.match(added.effect.detail, /not to the report being written now/)
+  assert.match(added.effect.detail, /不会修改正在写入的报告/)
 
   release()
   const finished = await orchestrator.status(run.id, 5)
@@ -279,7 +279,7 @@ test('an instruction arriving while the report is written is recorded as never a
 
 test('a finished run refuses a follow-up instead of pretending it will act on it', async () => {
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] }))
+    if (spec.label === '超级智能体-规划') return completed(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] }))
     return completed('the answer')
   })
   const { orchestrator } = orchestratorWith({ spawner })
@@ -320,8 +320,8 @@ test('answering a finished run reopens it so the aggregation applies the answer'
   const answerable = 'Findings.\n\n```attention\n'
     + '{"question":"Which region?","options":["eu","us"],"reason":"the reports disagree"}\n```'
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] }))
-    if (spec.label === 'superagent-aggregate') return completed('report that chose eu')
+    if (spec.label === '超级智能体-规划') return completed(JSON.stringify({ subtasks: [{ title: 'A', prompt: 'do A' }] }))
+    if (spec.label === '超级智能体-汇总') return completed('report that chose eu')
     return completed(answerable)
   })
   const { orchestrator } = orchestratorWith({ spawner })
@@ -334,16 +334,17 @@ test('answering a finished run reopens it so the aggregation applies the answer'
   assert.match(finished.report, /Findings\./)
   assert.doesNotMatch(finished.report, /```attention/)
 
-  const answered = await orchestrator.answer(run.id, 'q1', 'eu', parent)
+  const answered = await orchestrator.answer(run.id, 'q1', 'eu', parent, null, '保留欧盟市场')
   assert.equal(answered.resumed, true)
   assert.ok(['queued', 'aggregating'].includes(answered.run.status), answered.run.status)
   assert.equal(answered.followup.kind, 'answer')
+  assert.match(answered.followup.text, /保留欧盟市场/)
 
   const after = await orchestrator.status(run.id, 5)
   assert.equal(after.status, 'completed')
   assert.equal(after.report, 'report that chose eu')
   assert.equal(after.attention, null)
-  const aggregations = spawner.calls.filter(call => call.label === 'superagent-aggregate')
+  const aggregations = spawner.calls.filter(call => call.label === '超级智能体-汇总')
   assert.equal(aggregations.length, 1)
   assert.match(aggregations[0].prompt, /Answer to question q1 \("Which region\?"\): eu/)
   // The question is archived with the answer, not dropped: it is what tells a
@@ -366,9 +367,9 @@ test('an answer must name the right question', async () => {
     reason: 'blocked',
   })}\n\`\`\``
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-plan') return completed(PLAN_TWO)
-    if (spec.label === 'superagent-aggregate') return completed('merged')
-    return completed(spec.label === 'superagent-1' ? question('Region A') : question('Region B'))
+    if (spec.label === '超级智能体-规划') return completed(PLAN_TWO)
+    if (spec.label === '超级智能体-汇总') return completed('merged')
+    return completed(spec.label === '超级智能体-执行-1' ? question('Region A') : question('Region B'))
   })
   const { orchestrator } = orchestratorWith({ spawner })
 
@@ -438,7 +439,7 @@ test('an answer to a question retired by an earlier resume is refused as expired
 test('a completed run with an unapplied answer is reopened by resume, not returned as finished', async () => {
   const store = memoryStore()
   const spawner = makeSpawner(async spec => {
-    if (spec.label === 'superagent-aggregate') return completed('report built with the saved answer')
+    if (spec.label === '超级智能体-汇总') return completed('report built with the saved answer')
     return completed('unused')
   })
   const { orchestrator } = orchestratorWith({ store, spawner })
@@ -487,7 +488,7 @@ test('a completed run with an unapplied answer is reopened by resume, not return
   const after = await orchestrator.status('20260101T000000-abcd', 5)
   assert.equal(after.status, 'completed')
   assert.equal(after.report, 'report built with the saved answer')
-  const aggregate = spawner.calls.find(call => call.label === 'superagent-aggregate')
+  const aggregate = spawner.calls.find(call => call.label === '超级智能体-汇总')
   assert.match(aggregate.prompt, /Answer to question q1/)
   assert.equal(after.followups[0].appliedAtStage, 'aggregator')
 })
