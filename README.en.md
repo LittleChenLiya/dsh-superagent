@@ -4,7 +4,7 @@
 
 Several sessions run in parallel. Each keeps its progress in its own context and knows nothing about the others. You become the scheduler and the index: who is doing what, what comes next, where the last artifact landed. dsh-superagent takes over that layer.
 
-Give it one goal. It splits the work into parallel task lines and hands them to sessions. Every line's progress and artifacts stay in one conversation. It delivers one summary and stops only for decisions that are yours. It also wires the repository ontology (modules, entry points, dependencies, conventions) into scheduling, so it knows where work belongs before dispatching it. It does more than divide work.
+Give it one goal. It splits the work into parallel task lines and hands them to sessions. Every line's progress and artifacts stay in one conversation. It delivers one summary and stops only for decisions that are yours. It also wires the repository ontology (modules, entry points, dependencies, conventions) into scheduling. It knows where work belongs before dispatching it.
 
 ![The Superagent entry in the desktop sidebar](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
@@ -42,9 +42,9 @@ Others either only divide work or only understand code. Here scheduling and the 
 
 ## What it takes off your plate
 
-- **Give orders.** Describe the outcome in one sentence. It plans parallel subtasks itself — four at a time by default — so you do not have to break the work down.
-- **Wait for the handoff.** Progress and artifacts for every task line live in the same conversation; when everything finishes you get one summary, with artifacts you can open directly.
-- **Only pulled in for real decisions.** Writing outside the workspace or asking for elevated permissions stops the run and raises a card with the source, tool, path, and reason. It continues only after you allow it; if you do not, the action is cancelled — never approved on your behalf.
+- **Set the goal.** Describe the outcome in one sentence. It plans parallel subtasks itself, four at a time by default. You do not have to break the work down.
+- **Follow one conversation.** Progress and artifacts for every task line live in the same conversation. When everything finishes you get one summary, with artifacts you can open directly.
+- **Approval stays manual.** Writing outside the workspace or asking for elevated permissions stops the run and raises a card with the source, tool, path, and reason. It continues only after you allow it. If you do not, the action is cancelled. It is never approved on your behalf.
 
 ### Task-line cards: several jobs at once
 
@@ -60,7 +60,7 @@ Others either only divide work or only understand code. Here scheduling and the 
 
 ## Quickstart
 
-Three steps. The desktop app and the CLI install the same plugin; each step says where to click.
+Three steps. The desktop app and the CLI install the same plugin. Each step says where to click.
 
 ### 1. Install
 
@@ -72,7 +72,7 @@ CLI:
 dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
 ```
 
-**Restart DSH** afterwards — plugins are loaded once at host startup. You can also add the [plugin index](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) on the **Discover** page, then install from it. Upgrades are always remove-then-add.
+**Restart DSH** afterwards. Plugins load once at host startup. You can also add the [plugin index](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) on the **Discover** page, then install from it. Upgrades are always remove-then-add.
 
 ### 2. Point it at a model
 

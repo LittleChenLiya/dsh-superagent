@@ -4,7 +4,7 @@
 
 Varias sesiones avanzan en paralelo. Cada una guarda su progreso en su propio contexto y no sabe de las demás. Acabas siendo el planificador y el índice: quién hace qué, qué viene después, dónde quedó el último entregable. dsh-superagent se hace cargo de esa capa.
 
-Dale un objetivo en una frase. Lo divide en líneas de tarea paralelas y las reparte entre sesiones. El progreso y los entregables de cada línea quedan en una sola conversación. Al final entrega un único resumen y solo se detiene cuando la decisión es tuya. También conecta la ontología del repositorio (módulos, puntos de entrada, dependencias, convenciones) con la planificación. Sabe dónde va el trabajo antes de repartirlo. No solo divide el trabajo.
+Dale un objetivo en una frase. Lo divide en líneas de tarea paralelas y las reparte entre sesiones. El progreso y los entregables de cada línea quedan en una sola conversación. Al final entrega un único resumen y solo se detiene cuando la decisión es tuya. También conecta la ontología del repositorio (módulos, puntos de entrada, dependencias, convenciones) con la planificación. Sabe dónde va el trabajo antes de repartirlo.
 
 ![La entrada «Superagente» en la barra lateral del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
@@ -42,9 +42,9 @@ Otros solo reparten trabajo o solo entienden código. Aquí la orquestación y e
 
 ## Qué gestiona por ti
 
-- **Dar la orden.** Basta una frase para decir qué quieres: él mismo lo planifica en subtareas paralelizables y ejecuta cuatro a la vez por defecto, sin que tengas que descomponer los pasos.
-- **Esperar la validación.** El progreso y los entregables de cada línea de tarea quedan en la misma conversación; al terminar todo, entrega un resumen y los entregables se pueden abrir directamente.
-- **Interrumpirte solo ante decisiones clave.** Para acciones como escribir archivos fuera del espacio de trabajo o necesitar escalado de privilegios, se detiene y muestra una tarjeta con el origen, la herramienta, la ruta y el motivo; solo continúa si das el visto bueno, y si no lo das, se cancela: nunca decide por ti.
+- **Define el objetivo.** Basta una frase para decir qué quieres. Él mismo lo planifica en subtareas que pueden ir en paralelo y ejecuta cuatro a la vez por defecto. No tienes que descomponer los pasos.
+- **Sigue una sola conversación.** El progreso y los entregables de cada línea de tarea quedan en la misma conversación. Al terminar todo, entrega un resumen. Los entregables se abren directamente.
+- **Las acciones peligrosas las apruebas tú.** Para acciones como escribir archivos fuera del espacio de trabajo o necesitar escalado de privilegios, se detiene y muestra una tarjeta con el origen, la herramienta, la ruta y el motivo. Solo continúa si das el visto bueno. Si no lo das, se cancela. Nunca decide por ti.
 
 ### Tarjeta de líneas de tarea: varios encargos en paralelo
 
@@ -60,7 +60,7 @@ Otros solo reparten trabajo o solo entienden código. Aquí la orquestación y e
 
 ## Inicio rápido
 
-Tres pasos. La versión de escritorio y la línea de comandos usan el mismo plugin; cada paso indica claramente dónde hacer clic.
+Tres pasos. La versión de escritorio y la línea de comandos usan el mismo plugin. Cada paso indica dónde hacer clic.
 
 ### 1. Instalar
 
@@ -72,7 +72,7 @@ Línea de comandos:
 dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
 ```
 
-Después de instalar, **reinicia DSH** (el plugin solo se carga una vez, al arrancar el host). También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
+Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
 
 ### 2. Configurar un modelo
 
