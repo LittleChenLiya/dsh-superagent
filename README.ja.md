@@ -2,18 +2,27 @@
 
 # dsh-superagent
 
-複数のセッションが並行して進みます。進捗はそれぞれのコンテキストに閉じ、互いを知りません。誰が何をしているか、次は何か、前回の成果物はどこか。それを覚える「スケジューラー兼索引」を人間がやることになります。dsh-superagent はその層を引き受けます。
+一人で同時に追えるセッションは、だいたい3〜5本です。それを超えると、あなたがスケジューラーになります。誰がどの部分を担当し、どこまで進み、どのラインが返事を待ち、成果物がどこにあるのか。ウィンドウを切り替え、背景を説明し直し、エラーを別のセッションに伝え、最後に結果をつなぎ合わせる。
 
-目標をひとつ渡します。並行できるタスクラインに分解し、セッションに割り当てます。各ラインの進捗と成果物はひとつの会話に集まり、最後にまとめて納品します。止まって確認するのは、あなたの判断が必要なときだけです。リポジトリの本体（モジュール、入口、依存関係、約束事）もスケジューリングにつなぎます。仕事を振る前に「どこを触るか」が分かります。
+dsh-superagent はその層を引き受けます。目標をひとつ渡すと、並行できるタスクラインに分解し、セッションに割り当てます。各ラインの進捗、成果物、途中で足した要望は、ひとつの会話に戻ります。終わるとサマリーが1つ出ます。止まって確認するのは、あなたの判断が必要なときだけです。
+
+仕事を振る前に、リポジトリの本体（モジュール、入口、依存関係、約束事）を読みます。どこを触るかが分かるので、毎回プロジェクトの説明をやり直す必要はありません。
+
+人手で回すと、こうなります。
+
+- タブを並べて、誰が何をしているか、どのラインが自分の返事待ちかを覚えておく
+- 切り替えて、背景を説明し直し、スクリーンショットを貼り直す
+- 各ラインの進捗を見て、次の一手を催促する
+- 何本かの成果物を1か所にコピーして、自分でサマリーを書く
 
 ![デスクトップ版サイドバーの「スーパーエージェント」入口](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
 ## 30秒で始める
 
-1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6`。CLI：
+1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`。CLI：
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
    ```
 
    完了後に **DSH を再起動**。既定ルートは `deepseek-official` / `deepseek-flash`。ホストを起動する環境に key を入れる：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。
@@ -29,16 +38,6 @@
 5. **まとめを受け取る。** 全部終わるとサマリーが1つ出ます。成果物は直接開けます。ワークスペース外への書き込みや権限昇格が必要な操作は、一度止まって確認します。
 
 <!-- デモ GIF のプレースホルダー：動画確定後に ![dsh-superagent デモ](docs/images/demo.gif) へ差し替え -->
-
-## 類似ソリューションとの違い
-
-| | セッション編成（例：TRAE 宝） | リポジトリ知識（例：Qoder Repo Wiki） | dsh-superagent |
-| --- | --- | --- | --- |
-| 得意 | タスクを複数セッションに分けて並行実行 | コードを読み、リポジトリの文書と知識を生成 | リポジトリ本体に基づく編成 |
-| 足りないもの | コード本体を知らず、依頼はプロンプト頼み | コードは分かるが、長期の編成や納品はしない | — |
-| 結果 | 仕事は分かれるが、文脈とまとめは人間任せ | 知識はできるが、仕事を進める人がいない | 関連モジュールの知識を先に引き、それから分解・並行実行。進捗・成果物・まとめは1つの会話に |
-
-一言：他人は「分けるだけ」か「コードを分かるだけ」です。ここでは編成とリポジトリ本体がつながっています。
 
 ## 何を代わりに管理するか
 
@@ -64,12 +63,12 @@
 
 ### 1. インストール
 
-デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6` を入力 → インストール。
+デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8` を入力 → インストール。
 
 コマンドライン：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
 ```
 
 インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
@@ -955,7 +954,7 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 | 表示されるもの | 意味 | 対処 |
 | --- | --- | --- |
-| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.6` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
+| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.8` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
 | `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/dsh-superagent`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
 | `[error] the model provider rejected the API key` | ホストを起動したプロセスに key 環境変数がない。 | `DEEPSEEK_API_KEY`（デフォルトルート）またはあなたのルートが宣言する変数を export して `dsh` を再起動する。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile のルートに環境内の資格情報がない。 | そのルートに対応する環境変数を設定して再起動する。エラー行にルート名が書かれているので、それに従い、本文に従わない。 |

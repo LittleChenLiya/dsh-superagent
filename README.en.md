@@ -2,18 +2,27 @@
 
 # dsh-superagent
 
-Several sessions run in parallel. Each keeps its progress in its own context and knows nothing about the others. You become the scheduler and the index: who is doing what, what comes next, where the last artifact landed. dsh-superagent takes over that layer.
+One person can keep track of about three to five sessions at once. Past that, you become the scheduler: who is on which piece, how far it has got, which line is waiting on your reply, where the artifact landed. Switch windows, re-explain the context, relay the error message, then stitch the results together yourself.
 
-Give it one goal. It splits the work into parallel task lines and hands them to sessions. Every line's progress and artifacts stay in one conversation. It delivers one summary and stops only for decisions that are yours. It also wires the repository ontology (modules, entry points, dependencies, conventions) into scheduling. It knows where work belongs before dispatching it.
+dsh-superagent takes over that layer. Give it one goal. It splits the work into parallel task lines and hands them to sessions. Each line's progress, artifacts, and the requirements you add mid-run come back to one conversation. When it finishes, you get one summary. It stops only when a decision is yours.
+
+Before dispatching, it reads the repository ontology (modules, entry points, dependencies, conventions), so it knows where the work goes. You do not re-explain the project each time.
+
+Scheduling by hand looks like this:
+
+- A row of tabs to remember who is doing what and which line is waiting on you
+- Switching over, re-explaining the context, re-pasting the screenshot
+- Checking each line, nudging the next step
+- Copying artifacts from several lines into one place, then writing the summary
 
 ![The Superagent entry in the desktop sidebar](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
 ## 30-second setup
 
-1. **Install.** Desktop: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6`. CLI:
+1. **Install.** Desktop: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`. CLI:
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
    ```
 
    **Restart DSH** afterwards. The default route uses `deepseek-official` / `deepseek-flash`; put its key in the environment that starts the host: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
@@ -29,16 +38,6 @@ Give it one goal. It splits the work into parallel task lines and hands them to 
 5. **Collect one summary.** When it finishes, you get one summary and can open the artifacts. Actions that cross the workspace boundary or need elevated permissions stop and ask you once.
 
 <!-- Demo GIF placeholder: replace with ![dsh-superagent demo](docs/images/demo.gif) once the video is final. -->
-
-## How it compares
-
-| | Session orchestration (e.g. TRAE Bao) | Repository knowledge (e.g. Qoder Repo Wiki) | dsh-superagent |
-| --- | --- | --- | --- |
-| Strength | Splits work across sessions and runs it in parallel | Reads code and produces repository docs and knowledge | Orchestration grounded in the repository ontology |
-| Gap | Does not know the codebase; delegation relies on the prompt | Knows the code but does not schedule or deliver work | — |
-| Outcome | Work is split, but context and synthesis still fall on you | Knowledge exists, but nobody uses it to push work forward | Looks up the relevant module knowledge first, then splits, runs, and synthesizes; progress, artifacts, and summary stay in one conversation |
-
-Others either only divide work or only understand code. Here scheduling and the repository are connected.
 
 ## What it takes off your plate
 
@@ -64,12 +63,12 @@ Three steps. The desktop app and the CLI install the same plugin. Each step says
 
 ### 1. Install
 
-Desktop: **Plugins** → **Add plugin** → enter `@xiangyixie/dsh-superagent@0.27.6` → install.
+Desktop: **Plugins** → **Add plugin** → enter `@xiangyixie/dsh-superagent@0.27.8` → install.
 
 CLI:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
 ```
 
 **Restart DSH** afterwards. Plugins load once at host startup. You can also add the [plugin index](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) on the **Discover** page, then install from it. Upgrades are always remove-then-add.
@@ -1848,7 +1847,7 @@ appears to "hang" until the ignored-abort child returns.
 
 | What you see | What it means | What to do |
 | --- | --- | --- |
-| `superagent_*` tools do not exist | The bundle row is not mounted, or the host refused to load the plugin. | Run `--dump-config` and check for the `@xiangyixie/dsh-superagent` block; reinstall with `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.6` and read the host log for `[dsh-superagent]` lines. |
+| `superagent_*` tools do not exist | The bundle row is not mounted, or the host refused to load the plugin. | Run `--dump-config` and check for the `@xiangyixie/dsh-superagent` block; reinstall with `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.8` and read the host log for `[dsh-superagent]` lines. |
 | `Cannot find module .../lib/control.js` (or `watch.js` / `report.js` / `wizard.js`), or `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` in the host log | The copy in that profile is incomplete — an `add` that was interrupted leaves a partial extraction. From 0.14.3 the entry point names the missing file itself. The published package is not the cause: every version ships all thirty-four `lib/` files. | Delete the plugin's directory under the profile's `node_modules` (scoped `@xiangyixie/dsh-superagent`, or unscoped `dsh-superagent` from an older tarball install) and run the same `add` command again, with the version number. Do not copy files in by hand. |
 | `[error] the model provider rejected the API key` | The key env var is missing in the process that started the host. | Export `DEEPSEEK_API_KEY` (the default route) or the variable your route names, then restart `dsh`. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | The profile's route has no credential in the environment. | Set the env var named for that route and restart. The error line names the route, so use that, not this page. |

@@ -2,18 +2,27 @@
 
 # dsh-superagent
 
-Varias sesiones avanzan en paralelo. Cada una guarda su progreso en su propio contexto y no sabe de las demás. Acabas siendo el planificador y el índice: quién hace qué, qué viene después, dónde quedó el último entregable. dsh-superagent se hace cargo de esa capa.
+Una persona puede seguir de tres a cinco sesiones a la vez. Pasado ese punto, te conviertes en el planificador: quién lleva qué parte, por dónde va, qué línea espera tu respuesta, dónde quedó el entregable. Cambiar de ventana, volver a explicar el contexto, reenviar el error a otra sesión y, al final, unir los resultados a mano.
 
-Dale un objetivo en una frase. Lo divide en líneas de tarea paralelas y las reparte entre sesiones. El progreso y los entregables de cada línea quedan en una sola conversación. Al final entrega un único resumen y solo se detiene cuando la decisión es tuya. También conecta la ontología del repositorio (módulos, puntos de entrada, dependencias, convenciones) con la planificación. Sabe dónde va el trabajo antes de repartirlo.
+dsh-superagent se hace cargo de esa capa. Le das un objetivo en una frase: lo divide en líneas de tarea paralelas y las reparte entre sesiones. El progreso de cada línea, los entregables y lo que pidas a mitad de camino vuelven a una sola conversación. Al terminar, tienes un resumen. Solo se detiene cuando la decisión es tuya.
+
+Antes de repartir el trabajo lee la ontología del repositorio (módulos, puntos de entrada, dependencias, convenciones), así que sabe dónde tocar. No tienes que explicar el proyecto cada vez.
+
+Hacerlo a mano se ve así:
+
+- Una fila de pestañas para recordar quién hace qué y qué línea espera tu respuesta
+- Cambiar de pestaña, repetir el contexto, volver a pegar la captura
+- Revisar cada línea y empujar el siguiente paso
+- Copiar los entregables de varias líneas en un sitio y escribir tú el resumen
 
 ![La entrada «Superagente» en la barra lateral del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
 ## Puesta en marcha en 30 segundos
 
-1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6`. CLI:
+1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`. CLI:
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
    ```
 
    Después, **reinicia DSH**. La ruta por defecto usa `deepseek-official` / `deepseek-flash`; pon la clave en el entorno que inicia el host: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
@@ -29,16 +38,6 @@ Dale un objetivo en una frase. Lo divide en líneas de tarea paralelas y las rep
 5. **Recibe un único resumen.** Al terminar tienes un resumen y puedes abrir los entregables. Las acciones que salen del espacio de trabajo o piden privilegios se detienen y te preguntan una vez.
 
 <!-- Marcador del GIF de demostración: sustituir por ![demostración de dsh-superagent](docs/images/demo.gif) cuando el vídeo esté listo. -->
-
-## Cómo se compara
-
-| | Orquestación de sesiones (p. ej. TRAE Bao) | Conocimiento del repositorio (p. ej. Qoder Repo Wiki) | dsh-superagent |
-| --- | --- | --- | --- |
-| Fortaleza | Reparte el trabajo entre sesiones y lo ejecuta en paralelo | Lee el código y genera documentación y conocimiento del repositorio | Orquestación apoyada en la ontología del repositorio |
-| Carece de | No conoce el código; delegar depende del prompt | Conoce el código, pero no organiza ni entrega trabajo | — |
-| Resultado | El trabajo se reparte, pero el contexto y la síntesis siguen recayendo en ti | Hay conocimiento, pero nadie lo usa para avanzar el trabajo | Consulta primero el conocimiento de los módulos relevantes y luego divide, ejecuta y sintetiza; progreso, entregables y resumen quedan en una sola conversación |
-
-Otros solo reparten trabajo o solo entienden código. Aquí la orquestación y el propio repositorio están conectados.
 
 ## Qué gestiona por ti
 
@@ -64,12 +63,12 @@ Tres pasos. La versión de escritorio y la línea de comandos usan el mismo plug
 
 ### 1. Instalar
 
-Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/dsh-superagent@0.27.6` → instalar.
+Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/dsh-superagent@0.27.8` → instalar.
 
 Línea de comandos:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
 ```
 
 Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
@@ -1188,7 +1187,7 @@ Medido en un host real: con dos workers dormidos en una llamada al modelo que ig
 
 | Lo que ves | Significado | Qué hacer |
 | --- | --- | --- |
-| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/dsh-superagent`; reinstala con `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.6` y busca líneas `[dsh-superagent]` en el log del host. |
+| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/dsh-superagent`; reinstala con `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.8` y busca líneas `[dsh-superagent]` en el log del host. |
 | `Cannot find module .../lib/control.js` (o `watch.js` / `report.js` / `wizard.js`), o `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` en el log del host | La copia de ese profile está incompleta: un `add` interrumpido deja una extracción a medias. Los puntos de entrada desde 0.14.3 indican directamente qué archivo falta. El paquete publicado no es la causa: cada versión incluye los treinta y cuatro archivos de `lib/`. | Elimina el directorio del plugin bajo `node_modules` del profile (el `@xiangyixie/dsh-superagent` con scope, o el `dsh-superagent` sin scope que deja una instalación antigua por tarball), y reinstala con el mismo comando `add`, incluyendo la versión. No copies archivos a mano. |
 | `[error] the model provider rejected the API key` | Falta la variable de entorno de la key en el proceso que arranca el host. | Exporta `DEEPSEEK_API_KEY` (la ruta por defecto) o la variable que declare tu ruta, y reinicia `dsh`. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | La ruta del profile no tiene credenciales en el entorno. | Define la variable de entorno correspondiente a esa ruta y reinicia. La línea de error indica el nombre de la ruta; guíate por ella, no por este documento. |
