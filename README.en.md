@@ -2,9 +2,9 @@
 
 # dsh-superagent
 
-Several sessions run in parallel, yet each keeps its progress in its own context, blind to the others. You end up as the scheduler and the index: remembering who is doing what, what comes next, and where the last artifact landed. dsh-superagent takes that layer over.
+Several sessions run in parallel. Each keeps its progress in its own context and knows nothing about the others. You become the scheduler and the index: who is doing what, what comes next, where the last artifact landed. dsh-superagent takes over that layer.
 
-Give it one goal. It splits the work into parallel task lines, hands them to sessions, keeps every line's progress and artifacts in one conversation, and delivers a single summary; it stops to ask only when a decision is truly yours. It also wires the repository ontology — modules, entry points, dependencies, conventions — into scheduling, so it knows where the work belongs before dispatching it, instead of just dividing it up.
+Give it one goal. It splits the work into parallel task lines and hands them to sessions. Every line's progress and artifacts stay in one conversation. It delivers one summary and stops only for decisions that are yours. It also wires the repository ontology (modules, entry points, dependencies, conventions) into scheduling, so it knows where work belongs before dispatching it. It does more than divide work.
 
 ![The Superagent entry in the desktop sidebar](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
@@ -26,7 +26,7 @@ Give it one goal. It splits the work into parallel task lines, hands them to ses
 
 4. **Watch it split.** It decides what can run in parallel, turns the goal into several task lines, and keeps each line's progress in the same conversation.
 
-5. **Collect one summary.** When everything finishes you get a single summary with artifacts you can open directly; actions that cross the workspace boundary or need elevated permissions stop and ask you once.
+5. **Collect one summary.** When it finishes, you get one summary and can open the artifacts. Actions that cross the workspace boundary or need elevated permissions stop and ask you once.
 
 <!-- Demo GIF placeholder: replace with ![dsh-superagent demo](docs/images/demo.gif) once the video is final. -->
 
@@ -38,7 +38,7 @@ Give it one goal. It splits the work into parallel task lines, hands them to ses
 | Gap | Does not know the codebase; delegation relies on the prompt | Knows the code but does not schedule or deliver work | — |
 | Outcome | Work is split, but context and synthesis still fall on you | Knowledge exists, but nobody uses it to push work forward | Looks up the relevant module knowledge first, then splits, runs, and synthesizes; progress, artifacts, and summary stay in one conversation |
 
-In one line: others either only divide work or only understand code; here scheduling and the repository itself are connected.
+Others either only divide work or only understand code. Here scheduling and the repository are connected.
 
 ## What it takes off your plate
 
@@ -72,7 +72,7 @@ CLI:
 dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
 ```
 
-**Restart DSH** afterwards — plugins are loaded once at host startup. You can also add the [plugin index](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) on the **Discover** page for one-click installs; upgrades are always remove-then-add.
+**Restart DSH** afterwards — plugins are loaded once at host startup. You can also add the [plugin index](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) on the **Discover** page, then install from it. Upgrades are always remove-then-add.
 
 ### 2. Point it at a model
 
