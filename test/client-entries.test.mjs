@@ -111,7 +111,7 @@ test('the compact rail removes duplicate actions and global directories', () => 
   assert.ok(!source.includes('querySelector(\'[aria-label="关闭侧栏"]\')'), 'drawer focus never targets the removed close button')
   assert.ok(source.includes("tabIndex: -1, ref: rootRef"), 'the shell root remains the last-resort focus fallback')
   assert.ok(source.includes("id: 'decisionSummary'"), 'the default view mounts one authoritative decision summary')
-  assert.ok(source.includes('function TaskList') && source.includes('openTaskSearch'), 'task history opens from the sidebar search button')
+  assert.ok(source.includes('function TaskList') && source.includes('dsa-rail-search-input'), 'task history opens from the inline rail search')
   assert.ok(source.includes('restoreDrawerFocus(trigger, rootRef.current'), 'closing the inspector restores its trigger before considering the root')
   assert.doesNotMatch(source, /if \(event\.key === 'Escape'\) \{\s*event\.preventDefault\(\)\s*props\.onClose\(\)/u,
     'the narrow Rail lets Escape reach the layered close handler')

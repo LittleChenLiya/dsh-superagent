@@ -8,6 +8,13 @@ along with the next code release. A doc-only version leaves `lib/` and `bin/`
 byte-identical to the version before it, and the pinned install line in the
 README is updated to the version being released.
 
+## 0.27.6 — 2026-12-01
+
+- 任务详情与待决策事项搬进超级智能体的对话页：点开任务或「查看进度」时，详情以对话流内的卡片就地展开，可收起；不再跳转、不再打开右侧抽屉。
+- 撤掉任务详情抽屉与任务搜索抽屉；右栏只保留最近任务、工作产物和待办/验收等上下文面板。
+- 右栏「超级智能体的工作台」那一行可直接变成搜索框：输入即在右栏内搜索任务与产物，结果就在原位显示；退出搜索恢复最近任务列表。
+- 空对话页用居中、清晰的坤坤图替换原先那行「你好，我是超级智能体」文字，输入框位置不变。
+
 ## 0.27.5 — 2026-12-01
 
 - 侧栏入口与产品图标改用原始插画：侧栏那一行的图标直接内联产品原图（data URI，无额外请求），不再用 Host 的默认插件图形代替。

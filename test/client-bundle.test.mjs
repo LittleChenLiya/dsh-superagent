@@ -242,7 +242,7 @@ test('apply seats the 超级智能体 entry between 插件 and 自动化任务',
   assert.equal(typeof row.component, 'function')
 })
 
-test('only the Host panellist creates the plugin entry and Rail search opens the inspector directly', async () => {
+test('only the Host panellist creates the plugin entry and Rail search stays in place', async () => {
   const { exports } = await materialize()
   const registered = []
   exports.apply({ slots: {
@@ -272,11 +272,10 @@ test('only the Host panellist creates the plugin entry and Rail search opens the
   assert.equal([...walkTree(head)].some(node => node.props?.['aria-label'] === '收起右侧栏'), false,
     'the workbench head has no duplicate close icon')
   nodes = await openSearch(card)
-  const drawer = nodes.find(node => node.props?.className === 'dsa-inspector-drawer')
-  assert.equal(drawer.props.role, 'dialog')
-  assert.ok([...walkTree(drawer)].some(node => node.props?.['aria-label'] === '关闭面板'))
-  assert.equal([...walkTree(drawer)].some(node => node.props?.className === 'dsa-more-menu'), false,
-    'the inspector has no menu view')
+  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
+    'Rail search becomes an inline input instead of opening a drawer')
+  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'),
+    'Rail search renders its results inside the rail')
   assertRemovedMenuControls(nodes)
 })
 
@@ -392,15 +391,25 @@ test('the ready panel links a scoped follow-up and a direct artifact preview fro
       assert.equal(nodes.some(node => String(node.props?.className ?? '').includes('dsa-task-receipt-card')), false)
       assert.equal(nodes.some(node => node.props?.className === 'dsa-hero'), false)
       nodes = await openSearch(card)
-      const task = nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row')
+      const row = () => nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row')
         && node.props.title === first.goal)
-      assert.ok(task, 'search results expose the current task')
-      await task.props.onClick()
-      return { card, nodes: card.render() }
+      assert.ok(row(), 'search results expose the current task')
+      await row().props.onClick()
+      await settle()
+      nodes = card.render()
+      if (!nodes.some(node => node.props?.['data-flow-detail'])) {
+        await row().props.onClick()
+        await settle()
+        nodes = card.render()
+      }
+      assert.ok(nodes.some(node => node.props?.['data-flow-detail']),
+        `the selected task expands inline in the conversation flow: ${textOf(nodes).slice(-900)}`)
+      return { card, nodes }
     }
     const artifactCase = await openSummary()
-    const artifactDrawer = artifactCase.nodes.find(node => node.props?.className === 'dsa-inspector-drawer')
-    const artifact = [...walkTree(artifactDrawer)].find(node => node.type === 'button' && textOf(node).includes('查看产物'))
+    const artifactDetail = artifactCase.nodes.find(node => node.props?.['data-flow-detail'])
+    assert.ok(artifactDetail, `the selected task expands inline in the conversation flow: ${textOf(artifactCase.nodes).slice(-900)}`)
+    const artifact = [...walkTree(artifactDetail)].find(node => node.type === 'button' && textOf(node).includes('查看产物'))
     assert.ok(artifact, 'the current-task artifact opens directly without the raw task list')
     await artifact.props.onClick()
     assert.equal(artifactCase.card.model().preview?.kind, 'md', JSON.stringify({ requests, reason: artifactCase.card.model().reason, detailError: artifactCase.card.model().detailError, previewError: artifactCase.card.model().previewError }))
@@ -408,8 +417,9 @@ test('the ready panel links a scoped follow-up and a direct artifact preview fro
       'phase receipts do not add a duplicate task card')
 
     const followupCase = await openSummary()
-    const followupDrawer = followupCase.nodes.find(node => node.props?.className === 'dsa-inspector-drawer')
-    const followup = [...walkTree(followupDrawer)].find(node => node.type === 'button' && textOf(node).includes('补充要求'))
+    const followupDetail = followupCase.nodes.find(node => node.props?.['data-flow-detail'])
+    assert.ok(followupDetail)
+    const followup = [...walkTree(followupDetail)].find(node => node.type === 'button' && textOf(node).includes('补充要求'))
     assert.ok(followup, 'the current-task summary exposes one scoped follow-up')
     await followup.props.onClick()
     assert.equal(followupCase.card.model().reply.taskId, goal.id)
@@ -1000,8 +1010,11 @@ test('SessionHome hides generic and title-repeating previews and tightens top sp
   const card = await panelHarness({ workbench: model.workbench }, { defaultRailOpen: false })
   const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
   const homeNodes = [...walkTree(home)]
-  assert.ok(homeNodes.some(node => node.type === 'h1' && node.children.includes('你好，我是超级智能体')),
-    'SessionHome keeps the greeting title')
+  assert.ok(homeNodes.some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'
+    && /^data:image\/png;base64,/.test(node.props.src)),
+  'SessionHome shows the centered product mark instead of a text greeting')
+  assert.equal(homeNodes.some(node => node.type === 'h1'), false,
+    'the old greeting text line is gone')
   assert.equal(homeNodes.filter(node => node.type === 'p').length, 0,
     'SessionHome does not render the redundant subtitle paragraph')
   assert.doesNotMatch(textOf(home), /告诉我目标，我会帮你推进、处理异常，并在完成后交付。/u)
@@ -1681,8 +1694,8 @@ async function panelHarness(patch = {}, options = {}) {
   // The production Seat starts with the conversation; the workbench is opt-in.
   const legacyOpen = options.defaultRailOpen === true
   const seatStateOverrides = legacyOpen
-    ? [true, null, hasDetail, hasDetail ? 'detail' : 'tasks', options.homeVisible ?? true]
-    : [false, null, hasDetail, hasDetail ? 'detail' : 'tasks', options.homeVisible ?? true]
+    ? [true, null, hasDetail, options.homeVisible ?? true]
+    : [false, null, hasDetail, options.homeVisible ?? true]
   let renderedModel = null
   const effects = []
   const uiWorkspace = options.uiWorkspace ?? null
@@ -2261,7 +2274,7 @@ test('drawer Tab and Shift+Tab wrap inside its visible controls, never at the sh
   assert.equal(document.activeElement, first)
 })
 
-test('Escape closes detail and inspector to Rail search, then closes the rail', async () => {
+test('Escape closes the inline task detail, then closes the rail', async () => {
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document
   const { document, attach } = keyboardDocument()
@@ -2287,21 +2300,20 @@ test('Escape closes detail and inspector to Rail search, then closes the rail', 
     await task.props.onClick()
     nodes = card.render()
     assert.equal(card.model().detail?.id, run.id)
-    assert.ok(nodes.some(node => node.props?.id === 'dsa-inspector-drawer-title'))
+    const detail = nodes.find(node => node.props?.['aria-label'] === '任务详情')
+    assert.ok(detail, 'the task detail opens inline in the conversation flow')
+    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
+      'no drawer is used for task details')
     assertRemovedMenuControls(nodes)
 
     nodes.find(node => node.props?.className === 'dsa-root').props.onKeyDown(escapeEvent())
     nodes = card.render()
-    for (const node of document.querySelectorAll()) {
-      if (node.props?.role === 'dialog') {
-        node.isConnected = false
-        node.getClientRects = () => []
-      }
-    }
     await flushFocus()
     assert.equal(card.model().detail, null)
-    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['data-rail-search'], 'true', 'closing detail and inspector returns focus to Rail search')
+    assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务详情'), false)
+    assert.ok(nodes.some(node => node.props?.id === 'dsa-workbench'), 'the rail stays open after the detail closes')
+    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
+      'closing the detail returns focus to the workbench toggle')
     nodes.find(node => node.props?.className === 'dsa-root').props.onKeyDown(escapeEvent())
     nodes = card.render()
     await flushFocus()
@@ -2353,7 +2365,7 @@ test('focus restoration stays in a visible dialog and returns the real trigger a
     'after every dialog closes focus returns to the real trigger even though its sidebar is offscreen')
 })
 
-test('Escape returns focus from inspector detail, worker and preview to their real entry controls', async () => {
+test('Escape closes inline task, worker and preview details without a drawer', async () => {
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document
   const { document, attach } = keyboardDocument()
@@ -2377,77 +2389,57 @@ test('Escape returns focus from inspector detail, worker and preview to their re
     nodes = await openSearch(card)
     const root = () => nodes.find(node => node.props?.className === 'dsa-root')
     const taskRow = () => nodes.find(node => String(node.props?.className ?? '').includes('dsa-task-row'))
-    const detailHead = () => nodes.find(node => node.props?.className === 'dsa-inspector-drawer-head')
-    const detailBack = () => {
-      const button = [...walkTree(detailHead())].find(node => node.type === 'button')
-      attach(button)
-      return button
+    const detailCard = () => nodes.find(node => node.props?.['aria-label'] === '任务详情')
+    const openRow = async () => {
+      const row = taskRow()
+      assert.ok(row, 'the opt-in workbench renders the task row')
+      attach(row)
+      row.focus()
+      await row.props.onClick()
+      nodes = card.render()
     }
 
-    const originalCard = taskRow()
-    assert.ok(originalCard, 'the opt-in workbench renders the task row')
-    attach(originalCard)
-    originalCard.focus()
-    await originalCard.props.onClick()
-    nodes = card.render()
-    assert.equal(taskRow(), undefined, 'detail and the raw task list are mutually exclusive')
-    detailBack().focus()
-    const removedDetailFocus = document.activeElement
+    await openRow()
+    assert.ok(detailCard(), 'the task detail expands in the conversation flow')
+    assert.ok(taskRow(), 'search results stay in the rail while the detail opens inline')
     root().props.onKeyDown(escapeEvent())
-    detachDialogs(document)
-    nodes = card.render()
     await flushFocus()
+    nodes = card.render()
     assert.equal(card.model().detail, null)
+    assert.equal(detailCard(), undefined)
     assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['data-rail-search'], 'true',
-      'detail Escape closes the inspector and restores Rail search')
+    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
+      'closing the detail returns focus to the workbench toggle')
 
     nodes = await openSearch(card)
-    const replacementCard = taskRow()
-    assert.ok(replacementCard && replacementCard !== originalCard)
-    attach(replacementCard)
-    replacementCard.focus()
-    await replacementCard.props.onClick()
-    nodes = card.render()
-    const detail = nodes.find(node => node.props?.['aria-label'] === '任务详情')
-    const workerButton = [...walkTree(detail)].find(node => node.type === 'button' && textOf(node).includes('焦点子任务'))
+    await openRow()
+    const workerButton = [...walkTree(detailCard())].find(node => node.type === 'button' && textOf(node).includes('焦点子任务'))
+    attach(workerButton)
     workerButton.focus()
     await workerButton.props.onClick()
     nodes = card.render()
     assert.equal(card.model().workerSession.id, 'child-focus')
-    detailBack().focus()
-    const removedWorkerFocus = document.activeElement
     root().props.onKeyDown(escapeEvent())
-    detachDialogs(document)
-    nodes = card.render()
     await flushFocus()
+    nodes = card.render()
     assert.equal(card.model().workerSession, null)
     assert.equal(card.model().detail, null)
     assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['data-rail-search'], 'true',
-      'worker Escape closes the inspector and restores Rail search')
 
     nodes = await openSearch(card)
-    await taskRow().props.onClick()
-    nodes = card.render()
-    const reopenedDetail = nodes.find(node => node.props?.['aria-label'] === '任务详情')
-    const artifactButton = [...walkTree(reopenedDetail)].find(node => node.props?.['aria-label'] === '预览 报告.md')
+    await openRow()
+    const artifactButton = [...walkTree(detailCard())].find(node => node.props?.['aria-label'] === '预览 报告.md')
     attach(artifactButton)
     artifactButton.focus()
     await artifactButton.props.onClick()
     nodes = card.render()
     assert.equal(card.model().preview.kind, 'md')
-    detailBack().focus()
-    const removedPreviewFocus = document.activeElement
     root().props.onKeyDown(escapeEvent())
-    detachDialogs(document)
-    nodes = card.render()
     await flushFocus()
+    nodes = card.render()
     assert.equal(card.model().preview, null)
     assert.equal(card.model().detail, null)
     assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['data-rail-search'], 'true',
-      'preview Escape closes the inspector and restores Rail search')
     assertRemovedMenuControls(nodes)
   } finally {
     globalThis.fetch = originalFetch
@@ -2483,21 +2475,18 @@ test('narrow Escape closes detail and inspector to Rail search, then closes the 
     taskRow.focus()
     await taskRow.props.onClick()
     nodes = card.render()
-    const detailBack = () => {
-      const button = nodes.find(node => node.props?.['aria-label'] === '关闭面板')
-      assert.ok(button, `detail close missing: ${textOf(nodes).slice(-400)}`)
-      attach(button)
-      return button
-    }
-    detailBack().focus()
-    const removedDetailFocus = document.activeElement
+    assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务详情'),
+      `the detail opens inline: ${textOf(nodes).slice(-400)}`)
+    assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
+      'the narrow view uses no detail drawer')
     root().props.onKeyDown(escapeEvent())
-    detachDialogs(document)
     nodes = card.render()
     await flushFocus()
     assert.equal(card.model().detail, null)
+    assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务详情'), false)
     assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-    assert.equal(document.activeElement?.props?.['data-rail-search'], 'true', 'detail Escape restores the Rail search trigger')
+    assert.equal(document.activeElement?.props?.['aria-label'], '收起右侧栏',
+      'detail Escape returns focus to the workbench toggle')
 
     root().props.onKeyDown(escapeEvent())
     nodes = card.render()
@@ -2531,16 +2520,18 @@ test('Rail search and the task rail open on demand without a menu or default raw
     'the right rail starts with recent work, not the raw task list')
   assertRemovedMenuControls(nodes)
   nodes = await openSearch(card)
-  assert.ok(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'))
+  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
+    'search becomes an inline rail input instead of a drawer')
   assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'))
   assert.equal(nodes.filter(node => node.props?.id === 'decisionSummary').length, 0,
     'search does not mount the removed current-task menu summary')
-  assert.equal(nodes.some(node => node.props?.role === 'tab'), false, 'the inspector is a drawer, not the old tabbed rail')
+  assert.equal(nodes.some(node => node.props?.role === 'tab'), false, 'the rail is not the old tabbed rail')
   assertRemovedMenuControls(nodes)
-  nodes.find(node => node.props?.['aria-label'] === '关闭面板').props.onClick()
+  nodes.find(node => node.props?.['aria-label'] === '退出搜索').props.onClick()
   nodes = card.render()
-  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false)
-  assert.ok(nodes.some(node => node.props?.id === 'dsa-workbench'), 'closing the inspector preserves the resident rail')
+  assert.equal(nodes.some(node => node.props?.['aria-label'] === '任务列表'), false,
+    'leaving search restores the recent-work lists')
+  assert.ok(nodes.some(node => node.props?.id === 'dsa-workbench'), 'the resident rail stays open')
   nodes.find(node => node.props?.['aria-label'] === '收起右侧栏').props.onClick()
   nodes = card.render()
   assert.equal(nodes.some(node => node.type === 'aside'), false)
@@ -4402,16 +4393,17 @@ function assertRemovedMenuControls(nodes) {
 
 async function openSearch(card) {
   let nodes = card.render()
-  if (nodes.some(node => node.props?.className === 'dsa-inspector-drawer')
-    && !nodes.some(node => node.type === 'input' && node.props?.type === 'search')) {
+  if (nodes.some(node => node.props?.className === 'dsa-inspector-drawer')) {
     const close = nodes.find(node => node.type === 'button' && node.props?.['aria-label'] === '关闭面板')
-    assert.ok(close, 'a non-search inspector exposes its real close control')
+    assert.ok(close, 'a contextual panel exposes its real close control')
     close.props.onClick()
     await settle()
     nodes = card.render()
   }
-  if (!nodes.some(node => node.props?.className === 'dsa-inspector-drawer')) {
+  if (!nodes.some(node => node.props?.id === 'dsa-workbench')) {
     nodes = await openWorkbench(card)
+  }
+  if (!nodes.some(node => node.props?.['data-rail-search-input'] === 'true')) {
     const trigger = nodes.find(node => node.type === 'button' && node.props?.['data-rail-search'] === 'true')
     assert.ok(trigger, 'the rail head exposes one direct search trigger')
     assert.equal(trigger.props['aria-label'], '搜索任务与交付')
@@ -4421,10 +4413,12 @@ async function openSearch(card) {
     await settle()
     nodes = card.render()
   }
-  const drawer = nodes.find(node => node.props?.className === 'dsa-inspector-drawer')
-  assert.ok(drawer, 'rail search opens the inspector')
   assert.ok(nodes.some(node => node.type === 'input' && node.props?.type === 'search'
-    && node.props['aria-label'] === '搜索任务与交付'), 'inspector mounts the task/artifact searchbox')
+    && node.props['aria-label'] === '搜索任务与交付' && node.props['data-rail-search-input'] === 'true'),
+  'the top rail row becomes the task/artifact search input')
+  assert.ok(nodes.some(node => node.props?.['aria-label'] === '任务列表'), 'search results render inside the rail')
+  assert.equal(nodes.some(node => node.props?.className === 'dsa-inspector-drawer'), false,
+    'task search never opens a drawer')
   return nodes
 }
 
@@ -4479,7 +4473,9 @@ test('task detail leads with a plain conclusion, actions and deliverables', asyn
   const card = await panelHarness({ detail: run, workbench: { runs: [run], goals: [], inbox: [], projects: [] } })
   const nodes = card.render()
   const detailHead = nodes.find(node => node.props?.className === 'dsa-run-detail-head')
-  const heading = [...walkTree(nodes.find(node => node.props?.id === 'dsa-inspector-drawer-title'))].find(node => node.type === 'h2')
+  const detailCard = nodes.find(node => node.props?.['data-flow-detail'] === 'run')
+  assert.ok(detailCard, 'the run detail renders as an inline conversation card')
+  const heading = [...walkTree(detailCard)].find(node => node.props?.className === 'dsa-flow-detail-copy')
   assert.ok(heading)
   assert.ok(textOf(heading).includes('核查 trpc/trpc 的 PR 待办'))
   assert.equal(textOf(heading).includes('Phase objective'), false)
@@ -4912,10 +4908,10 @@ test('attention contract: send failures stay bound to one message and merge cons
     assert.equal(nodes.filter(node => node.props?.role === 'alert' && node.props?.['data-message-id']).length, 1,
       'opening search does not duplicate the send alert')
     assert.equal(nodes.some(node => node.props?.id === 'decisionSummary'), false,
-      'the inspector has no current-task summary that could repeat the send error')
+      'the rail has no current-task summary that could repeat the send error')
     assert.equal(nodes.filter(node => node.type === 'button' && textOf(node) === '重试').length, 1,
       'there is one authoritative retry action')
-    nodes.find(node => node.props?.['aria-label'] === '关闭面板').props.onClick()
+    nodes.find(node => node.props?.['aria-label'] === '退出搜索').props.onClick()
     nodes = card.render()
     alerts = nodes.filter(node => node.props?.role === 'alert' && node.props?.['data-message-id'])
     const retry = [...walkTree(alerts[0])].find(node => node.type === 'button' && textOf(node) === '重试')
@@ -5138,9 +5134,10 @@ test('UI assembly: phase runs do not duplicate the goal in navigation or task gr
   const run = { id: 'run-phase', goalId: goal.id, goal: '阶段执行', status: 'completed', parentSessionId: 'chat-a' }
   const card = await panelHarness({ workbench: { goals: [goal], runs: [run], inbox: [] } },
     { defaultRailOpen: true })
-  const nodes = await openSearch(card)
+  let nodes = card.render()
   assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-recent-item')).length, 1,
     `the rail has one entry for the goal and its phase run: ${nodes.filter(node => String(node.props?.className ?? '').includes('dsa-recent-item')).map(textOf).join(' | ')}`)
+  nodes = await openSearch(card)
   assert.equal(nodes.filter(node => String(node.props?.className ?? '').includes('dsa-task-row')).length, 1,
     'the task list has one row for the goal and its phase run')
 })
