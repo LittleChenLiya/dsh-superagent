@@ -2,15 +2,43 @@
 
 # dsh-superagent
 
-一つの目標を渡すだけで、自分でいくつかの並行タスクラインに分解し、完了後に一つの会話でまとめます。あなたは重要な判断のときだけ一度呼ばれます。
+複数のセッションが並行して進んでいても、進捗はそれぞれのコンテキストに閉じていて、互いの存在を知りません。結果として、誰が何をしていて、次は何か、前回の成果物はどこかを覚えておく「スケジューラー兼索引」を人間がやらされます。dsh-superagent はその層を引き受けます。
+
+目標をひとつ渡せば、並行できるタスクラインに分解してセッションに割り当て、各ラインの進捗と成果物をひとつの会話に集め、最後にまとめて納品します。本当にあなたの判断が必要なときだけ止まって確認します。さらにリポジトリの本体（モジュール、入口、依存関係、約束事）をスケジューリングに接続し、仕事を振る前に「どこを触るべきか」を把握します。単にタスクを分けるだけではありません。
 
 ![デスクトップ版サイドバーの「スーパーエージェント」入口](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
-## あなたの今の悩み
+## 30秒で始める
 
-作業が一斉に押し寄せるとき、一番疲れるのは多くの場合、作業そのものではなくセッションの管理です。プロダクト側はリリースノートを1ページ、カスタマーサポート側はフィードバックの分類、データ側はあなたの確認待ち。3つのセッションを開いて行き来し、それぞれどこまで進んだか、次に何をするかを覚えておかなければなりません。1つが詰まると、他の2つも気を取られます。
+1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6`。CLI：
 
-dsh-superagent はこの部分を引き受けます。あなたが目標を一言伝えれば、分解し、実行し、見守り、最後に結果を1つの会話に集約します。
+   ```bash
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+   ```
+
+   完了後に **DSH を再起動**。既定ルートは `deepseek-official` / `deepseek-flash`。ホストを起動する環境に key を入れる：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。
+
+2. **開く。** サイドバーの **スーパーエージェント** をクリック（CLI ホストは表示されるローカルコンソールのアドレスを開く）。
+
+3. **ひとこと送る。**
+
+   > 今週の仕事をまとめて：feedback.csv のフィードバックを3つの頻出テーマに分類し、0.8.0 のリリースノートを1ページ書く。どちらも deliverables/ に置く。
+
+4. **分解を見る。** 並行できるかを判断し、目標を複数のタスクラインに分けて同時に進め、各ラインの進捗を同じ会話に残します。
+
+5. **まとめを受け取る。** 全部終わるとサマリーが1つ出て、成果物は直接開けます。ワークスペース外への書き込みや権限昇格が必要な操作は一度だけ止まって確認します。
+
+<!-- デモ GIF のプレースホルダー：動画確定後に ![dsh-superagent デモ](docs/images/demo.gif) へ差し替え -->
+
+## 類似ソリューションとの違い
+
+| | セッション編成（例：TRAE 宝） | リポジトリ知識（例：Qoder Repo Wiki） | dsh-superagent |
+| --- | --- | --- | --- |
+| 得意 | タスクを複数セッションに分けて並行実行 | コードを読み、リポジトリの文書と知識を生成 | リポジトリ本体に基づく編成 |
+| 足りないもの | コード本体を知らず、依頼はプロンプト頼み | コードは分かるが、長期の編成や納品はしない | — |
+| 結果 | 仕事は分かれるが、文脈とまとめは人間任せ | 知識はできるが、仕事を進める人がいない | 関連モジュールの知識を先に引き、それから分解・並行実行。進捗・成果物・まとめは1つの会話に |
+
+一言：他人は「分けるだけ」か「コードを分かるだけ」；ここでは編成とリポジトリ本体がつながっています。
 
 ## 何を代わりに管理するか
 
@@ -36,12 +64,12 @@ dsh-superagent はこの部分を引き受けます。あなたが目標を一�
 
 ### 1. インストール
 
-デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.3` を入力 → インストール。
+デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6` を入力 → インストール。
 
 コマンドライン：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.3
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
 ```
 
 インストール後に**DSH を再起動**します（プラグインはホスト起動時に一度だけ読み込まれます）。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加してワンクリックインストールもできます。アップグレードは必ず先に `remove` してから `add` します。
@@ -927,7 +955,7 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 | 表示されるもの | 意味 | 対処 |
 | --- | --- | --- |
-| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.3` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
+| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.6` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
 | `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/dsh-superagent`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
 | `[error] the model provider rejected the API key` | ホストを起動したプロセスに key 環境変数がない。 | `DEEPSEEK_API_KEY`（デフォルトルート）またはあなたのルートが宣言する変数を export して `dsh` を再起動する。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile のルートに環境内の資格情報がない。 | そのルートに対応する環境変数を設定して再起動する。エラー行にルート名が書かれているので、それに従い、本文に従わない。 |

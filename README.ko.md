@@ -2,15 +2,43 @@
 
 # dsh-superagent
 
-목표를 한 문장으로 건네면, 스스로 여러 개의 병렬 작업 라인으로 쪼개고, 다 돌린 뒤 하나의 대화에서 종합합니다. 당신은 중요한 판단이 필요할 때만 한 번 불려납니다.
+여러 세션이 병렬로 돌아가도 진행 상황은 각자의 컨텍스트에 갇혀 서로를 모릅니다. 결국 누가 무엇을 하는지, 다음은 무엇인지, 지난 산출물이 어디 있는지를 기억하는 '스케줄러이자 색인' 역할을 사람이 떠안게 됩니다. dsh-superagent가 그 층을 대신 맡습니다.
+
+목표를 한 문장 건네면 병렬로 돌릴 수 있는 작업 라인으로 쪼개 세션에 맡기고, 각 라인의 진행 상황과 산출물을 하나의 대화에 모아 마지막에 한 번에 정리해 전달합니다. 정말 당신의 판단이 필요할 때만 멈춰 묻습니다. 나아가 저장소 본체(모듈, 진입점, 의존성, 규약)를 스케줄링에 연결해, 일을 나누기 전에 '어디를 건드려야 하는지'를 먼저 압니다. 단순히 일만 나눠주는 것이 아닙니다.
 
 ![데스크톱 사이드바의 「슈퍼 에이전트」 진입점](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
 
-## 지금 당신의 고민
+## 30초 시작하기
 
-하던 일들이 한꺼번에 몰려올 때 가장 힘든 것은 대개 일 자체가 아니라 세션을 관리하는 일입니다. 제품 쪽은 릴리스 노트 한 장을 원하고, 고객지원 쪽은 피드백 분류를 기다리고, 데이터 쪽은 당신이 검증해 주기를 기다립니다. 세션을 세 개 열어 두고 왔다 갔다 하면서, 각각이 어디까지 진행됐는지, 다음 단계는 무엇인지 기억해야 합니다. 한 세션이 막히면 나머지 두 개도 함께 산만해집니다.
+1. **설치.** 데스크톱: **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6`. CLI:
 
-dsh-superagent가 이 일을 대신 맡습니다. 당신은 목표를 한 마디 하면, 그것이 쪼개고, 실행하고, 지켜보며, 마지막에 결과를 하나의 대화로 모읍니다.
+   ```bash
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
+   ```
+
+   설치 후 **DSH 재시작**. 기본 라우트는 `deepseek-official` / `deepseek-flash`이며, 호스트를 시작하는 환경에 key를 넣습니다: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
+
+2. **열기.** 사이드바의 **슈퍼 에이전트** 클릭 (CLI 호스트는 출력되는 로컬 콘솔 주소를 연다).
+
+3. **한 문장 보내기.**
+
+   > 이번 주 일을 한 번에 정리해 줘: feedback.csv의 피드백을 세 가지 빈출 주제로 묶고, 0.8.0 릴리스 노트 한 페이지를 써서 둘 다 deliverables/에 넣어.
+
+4. **쪼개지는 것을 보기.** 병렬로 돌릴 수 있는지 판단해 목표를 여러 작업 라인으로 나눠 동시에 진행하고, 각 라인의 진행 상황을 같은 대화에 남깁니다.
+
+5. **종합 받기.** 모두 끝나면 종합 보고서 하나가 나오고 산출물은 바로 열 수 있습니다. 작업 공간 밖 쓰기나 권한 상승이 필요한 동작은 한 번 멈춰 확인합니다.
+
+<!-- 데모 GIF 자리: 영상 확정 후 ![dsh-superagent 데모](docs/images/demo.gif) 로 교체 -->
+
+## 유사 솔루션과의 차이
+
+| | 세션 오케스트레이션 (예: TRAE 宝) | 저장소 지식 (예: Qoder Repo Wiki) | dsh-superagent |
+| --- | --- | --- | --- |
+| 강점 | 작업을 여러 세션에 나눠 병렬 실행 | 코드를 읽고 저장소 문서와 지식을 생성 | 저장소 본체에 기반한 오케스트레이션 |
+| 부족한 점 | 코드 본체를 모르고, 위임이 프롬프트에 의존 | 코드는 알지만 장기 오케스트레이션과 납품은 하지 않음 | — |
+| 결과 | 일은 나뉘지만 맥락과 종합은 사람 몫 | 지식은 있지만 일을 밀어 나갈 사람이 없음 | 관련 모듈 지식을 먼저 확인한 뒤 분해·병렬 실행. 진행 상황, 산출물, 종합은 한 대화에 |
+
+한 줄: 다른 쪽은 '나누기만' 하거나 '코드만' 이해합니다. 여기서는 오케스트레이션과 저장소 본체가 연결됩니다.
 
 ## 무엇을 대신 관리해 주는가
 
@@ -36,12 +64,12 @@ dsh-superagent가 이 일을 대신 맡습니다. 당신은 목표를 한 마디
 
 ### 1. 설치
 
-데스크톱: 사이드바 **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.3` 입력 → 설치.
+데스크톱: 사이드바 **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.6` 입력 → 설치.
 
 명령줄:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.3
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.6
 ```
 
 설치 후 **DSH를 재시작**하세요(플러그인은 호스트가 시작될 때 한 번만 로드됩니다). 「발견」 페이지에서 [플러그인 인덱스](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)를 추가해 원클릭으로 설치할 수도 있습니다. 업그레이드는 항상 먼저 `remove`한 다음 `add`합니다.
@@ -1159,7 +1187,7 @@ owner가 제때 응답하지 않으면, 응답은 `cancelled`가 아니라
 
 | 당신이 보는 것 | 의미 | 어떻게 할까 |
 | --- | --- | --- |
-| `superagent_*` 도구가 없음 | bundle 행이 붙지 않았거나, 호스트가 플러그인 로드를 거부함. | `--dump-config`를 실행해 `@xiangyixie/dsh-superagent` 블록을 확인하고, `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.3`로 재설치하며, 호스트 로그에서 `[dsh-superagent]` 행을 찾으세요. |
+| `superagent_*` 도구가 없음 | bundle 행이 붙지 않았거나, 호스트가 플러그인 로드를 거부함. | `--dump-config`를 실행해 `@xiangyixie/dsh-superagent` 블록을 확인하고, `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.6`로 재설치하며, 호스트 로그에서 `[dsh-superagent]` 행을 찾으세요. |
 | `Cannot find module .../lib/control.js`(또는 `watch.js` / `report.js` / `wizard.js`), 또는 호스트 로그의 `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | 그 profile의 사본이 불완전함 — 중단된 `add`가 결함 있는 압축 해제를 남김. 0.14.3부터의 진입점은 누락된 파일을 직접 지목함. 배포된 패키지가 원인은 아님: 모든 버전이 서른네 개 `lib/` 파일을 모두 포함함. | profile의 `node_modules` 아래 그 플러그인 디렉터리(scope가 있는 `@xiangyixie/dsh-superagent`, 또는 이전 tarball 설치가 남긴 scope 없는 `dsh-superagent`)를 삭제하고, 같은 `add` 명령으로 버전 번호를 붙여 재설치하세요. 파일을 손으로 복사해 넣지 마세요. |
 | `[error] the model provider rejected the API key` | 호스트를 시작한 그 프로세스에 key 환경 변수가 없음. | `DEEPSEEK_API_KEY`(기본 라우트) 또는 당신의 라우트가 선언한 변수를 export한 뒤 `dsh`를 재시작하세요. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile의 라우트에 환경에 자격 증명이 없음. | 그 라우트에 해당하는 환경 변수를 설정하고 재시작하세요. 오류 행에 라우트 이름이 적혀 있으니 그것을 기준으로 하고, 이 문서를 따르지 마세요. |
