@@ -214,6 +214,7 @@ test('share tokens are independent and read-only, market install is 501, and loc
   }
   const { root, state, panel } = await mount(t, { services: { skills }, config: { market: {
     trustedPublicKeys: { 'test-market': publicKeyPem }, dshVersion: '0.2.2',
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
     fetchImpl: async url => {
       calls.push(String(url))
       return new Response(JSON.stringify({ items: [item] }), { status: 200,

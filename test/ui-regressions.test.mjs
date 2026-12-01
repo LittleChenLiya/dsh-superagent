@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fsp from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
-import { requiredTokenRoleMatches } from '../qa/token-gate.mjs'
+import { requiredTokenRoleMatches } from './token-gate.mjs'
 
 const publicUrl = name => new URL(`../public/${name}`, import.meta.url)
 
