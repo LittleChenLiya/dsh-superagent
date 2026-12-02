@@ -9,6 +9,7 @@ import test from 'node:test'
 import {
   AGENT_ROLES,
   EXECUTION_ROLES,
+  DEFAULT_EXECUTION_PROFILES,
   DEFAULT_AGENT_PROFILE,
   DEFAULT_ASSISTANT_ID,
   AgentProfile,
@@ -27,7 +28,7 @@ const MODULE_URL = new URL('../lib/agent-profiles.js', import.meta.url).href
 
 const PROFILE_FIELDS = [
   'id', 'name', 'avatar', 'role', 'model', 'provider', 'tools', 'permissions',
-  'memoryScope', 'workspaceScope', 'enabled', 'revision',
+  'memoryScope', 'workspaceScope', 'enabled', 'specialty', 'description', 'instructions', 'agentPreset', 'revision',
 ]
 
 async function fixture(t, options = {}) {
@@ -141,7 +142,7 @@ test('execution roles can be created and listed without appearing in either assi
   const profiles = await Promise.all(EXECUTION_ROLES.map(role =>
     store.create({ id: `${role}-1`, name: role, role })))
   assert.deepEqual(profiles.map(profile => profile.role), EXECUTION_ROLES)
-  assert.equal((await store.listExecutors()).length, EXECUTION_ROLES.length)
+  assert.equal((await store.listExecutors()).length, EXECUTION_ROLES.length + DEFAULT_EXECUTION_PROFILES.length)
   assert.deepEqual(await store.listProjectAssistants(), [])
   assert.deepEqual((await store.listAssistants()).map(item => item.id), [DEFAULT_ASSISTANT_ID])
   assert.ok((await store.list({ role: 'executor' })).every(item => item.role === 'executor'))
@@ -360,7 +361,8 @@ test('disabled profiles persist, disappear from default UI feeds, and cannot be 
   const { file, store } = await fixture(t)
   const created = await store.create(worker('disabled', { enabled: false }))
   assert.deepEqual(await store.list(), [DEFAULT_AGENT_PROFILE])
-  assert.deepEqual(await store.listExecutors(), [])
+  assert.deepEqual((await store.listExecutors()).map(profile => profile.id).sort(),
+    DEFAULT_EXECUTION_PROFILES.map(profile => profile.id).sort())
   assert.deepEqual(await store.list({ includeDisabled: true, enabled: false }), [created])
   assert.deepEqual(await store.get(created.id), created)
   await assert.rejects(store.getEnabled(created.id), hasCode('PROFILE_DISABLED'))
@@ -472,6 +474,30 @@ test('capacity includes the default and disabled profiles, survives restart, and
   assert.equal(replacement.revision, 1)
   assert.equal((await reopened.list({ includeDisabled: true })).length, 3)
   assert.deepEqual((await reopened.list()).map(item => item.id).sort(), [DEFAULT_ASSISTANT_ID, 'first', 'replacement'].sort())
+})
+
+test('execution built-ins are virtual, overrideable, scoped, and reset without polluting the assistant store', async t => {
+  const { file, store } = await fixture(t, { maxProfiles: 4 })
+  await store.getDefault()
+  const builtins = await store.listExecutors()
+  assert.deepEqual(builtins.map(profile => profile.id).sort(),
+    ['builtin-coder', 'builtin-research', 'builtin-reviewer', 'builtin-writer'])
+  assert.deepEqual(await store.listAssistants(), [DEFAULT_AGENT_PROFILE])
+  assert.deepEqual(JSON.parse(await fsp.readFile(file, 'utf8')).profiles.map(profile => profile.id), [DEFAULT_ASSISTANT_ID],
+    'built-in roles do not inflate or migrate the persistent profile collection')
+
+  const customized = await store.update('builtin-coder', { instructions: 'Keep edits within the current workspace.' }, { expectedRevision: 1 })
+  assert.equal(customized.revision, 2)
+  assert.match((await store.getEnabled('builtin-coder')).instructions, /current workspace/u)
+  const disabled = await store.disable('builtin-reviewer', { expectedRevision: 1 })
+  assert.equal(disabled.enabled, false)
+  assert.equal(disabled.revision, 2)
+  assert.equal((await store.listExecutors()).some(profile => profile.id === 'builtin-reviewer'), false)
+  const reset = await store.remove('builtin-reviewer', { expectedRevision: 2 })
+  assert.equal(reset.enabled, true)
+  assert.equal((await store.listExecutors()).some(profile => profile.id === 'builtin-reviewer'), true)
+  assert.deepEqual(JSON.parse(await fsp.readFile(file, 'utf8')).profiles.map(profile => profile.id).sort(),
+    [DEFAULT_ASSISTANT_ID, 'builtin-coder'].sort(), 'only explicit built-in overrides are persisted')
 })
 
 test('invalid options and malformed values are rejected before they can reach persistence', async t => {

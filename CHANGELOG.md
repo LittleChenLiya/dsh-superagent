@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.9 — 2026-12-02
+
+- 新增调度设置入口，可配置四类执行角色的名称、职责补充、模型路由、供应商、工具白名单和授权范围。
+- 调度设置在主聊天区域内打开，返回后保留当前对话和右侧工作台状态。
+- 新增执行角色档案的内置默认值、版本冲突保护和权限校验。
+- 长期目标阶段使用持久化容量控制，重启后继续遵守并行阶段上限。
+
 Doc-only releases: npm serves the README from the tarball, so a README edit is
 invisible on the package page until something is published. When the edit
 changes what a reader would do — install commands, limits, troubleshooting

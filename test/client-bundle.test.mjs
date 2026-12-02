@@ -746,8 +746,8 @@ test('recent tasks merge transitively by task identity and owner session, keepin
 test('user messages are right-aligned bubbles that fit their content', async () => {
   const source = await readFile(clientPath, 'utf8')
   assert.match(source, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
-  assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*max-width:82%/u)
-  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\)\{[^}]*padding:10px 14px[^}]*border-radius:14px[^}]*background:var\(--dsa-chat-surface\)[^}]*text-align:left/u)
+  assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*max-width:78%/u)
+  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\)\{[^}]*padding:10px 14px[^}]*border-radius:16px 16px 6px 16px[^}]*background:var\(--dsw-alias-interactive-bg-hover-solid,var\(--dsw-alias-interactive-bg-hover,var\(--dsa-chat-surface\)\)\)[^}]*text-align:left/u)
 })
 
 test('consecutive identical assistant messages collapse but different replies remain', async () => {
@@ -907,34 +907,37 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   const end = source.indexOf('\n`', start)
   assert.ok(start >= 0 && end > start, 'the final visual layer exists')
   const css = source.slice(start, end)
-  assert.match(css, /\.dsa-root > \.dsa-header\{[^}]*display:flex[^}]*justify-content:flex-start[^}]*min-height:48px/u,
+  assert.match(css, /\.dsa-root > \.dsa-header\{[^}]*display:flex[^}]*justify-content:flex-start[^}]*min-height:56px/u,
     'the plain conversation header is a single title row')
+  assert.match(css, /\.dsa-title\{[^}]*color:var\(--dsw-alias-label-primary\);[^}]*font-size:20px;line-height:28px;font-weight:500/u,
+    'the page title matches the Automation page title step')
   assert.match(css, /\.dsa-root > \.dsa-header \.dsa-title\{[^}]*pointer-events:none/u,
     'the title lets pointer events fall through to the rail underlay')
   assert.match(css, /\.dsa-root > \.dsa-header > \*\{pointer-events:auto\}/u,
     'only the header controls opt back into pointer events')
-  assert.match(css, /\.dsa-main \.dsa-flow\{[^}]*width:min\(792px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
-  assert.match(css, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(902px,calc\(100% - 24px\)\)[^}]*margin:0 auto/u)
+  assert.match(css, /\.dsa-main \.dsa-flow\{[^}]*width:min\(760px,calc\(100% - 32px\)\)[^}]*margin:0 auto/u)
+  assert.match(css, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(760px,calc\(100% - 32px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-composer\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-send-recovery\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
-  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*padding:14px 18px[^}]*border:0[^}]*border-radius:16px[^}]*background:var\(--dsa-chat-card\)/u)
-  assert.match(css, /\.dsa-artifact-message-head\{[^}]*border-bottom:[^}]*\}/u)
-  assert.match(css, /\.dsa-artifact-message-body\{[^}]*padding:12px 16px/u)
+  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*padding:0[^}]*border:0[^}]*border-radius:0[^}]*background:transparent/u)
+  assert.doesNotMatch(css, /\.dsa-artifact-message-head\{[^}]*border-bottom:(?!0)[^}]*\}/u)
+  assert.match(css, /\.dsa-artifact-message-body\{[^}]*padding:0/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-add\{[^}]*width:28px;height:28px[^}]*background:var\(--dsw-specific-selector\)/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-send\{[^}]*width:34px;height:34px[^}]*background:var\(--dsw-alias-button-info-fill\)/u)
   assert.doesNotMatch(css, /\.dsa-main \.dsa-composer \.dsa-send\{[^}]*state-success-primary/iu)
 
-  const card = await panelHarness({ messages: [
+  const card = await panelHarness({ routerRevision: 0, messages: [
     { id: 'visual-user', role: 'user', text: '检查视觉与交互。', accepted: true, at: 1 },
     { id: 'visual-assistant', role: 'assistant', text: '已核对三档布局。', at: 2 },
   ] }, { defaultRailOpen: false, homeVisible: false })
   const nodes = card.render()
   const head = nodes.find(node => node.props?.className === 'dsa-header dsa-main-head')
   assert.ok(head)
-  assert.equal(textOf(head), '检查视觉与交互。', 'the header shows the conversation title only')
-  const headerActions = [...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action')
-  assert.equal(headerActions.length, 1, 'the header keeps exactly the rail toggle')
+  assert.equal(textOf(head), '超级智能体 调度设置', 'the header exposes the product name and scheduler settings entry')
+  const headerActions = [...walkTree(head)].filter(node => node.props?.className === 'dsa-header-action'
+    && !node.props.className.includes('dsa-settings-action'))
+  assert.equal(headerActions.length, 1, 'the header keeps the right-rail toggle beside settings')
   assert.equal(headerActions[0].props['aria-controls'], 'dsa-workbench')
   assert.equal(headerActions[0].props['aria-label'], '展开右侧栏')
   assert.ok([...walkTree(nodes)].some(node => node.props?.className === 'dsa-assistant-bubble'
@@ -1011,17 +1014,17 @@ test('assistant markdown keeps paragraphs and renders markdown, bare, and autoli
 
 test('markdown headings, inline code and process disclosures consume Host color tokens', async () => {
   const source = await readFile(clientPath, 'utf8')
-  const start = source.indexOf('.dsa-md-heading{margin-top:8px')
-  const end = source.indexOf('.dsa-rowitem{', start)
+  const start = source.indexOf('/* Final visual layer:')
+  const end = source.indexOf('\n`', start)
   assert.ok(start >= 0 && end > start, 'the final markdown and process rules are present')
   const finalRules = source.slice(start, end)
   assert.match(finalRules, /\.dsa-md-heading\{[^}]*color:var\(--dsw-alias-label-primary\)/u)
   assert.match(finalRules, /\.dsa-md-inline-code\{[^}]*background:var\(--dsw-alias-interactive-bg-hover\);[^}]*color:var\(--dsw-alias-label-primary\)/u)
-  assert.match(finalRules, /\.dsa-md-code-block\{[^}]*border:1px solid var\(--dsw-alias-border-l2\);[^}]*background:var\(--dsw-alias-bg-base\)/u)
+  assert.match(finalRules, /\.dsa-md-code-block\{[^}]*border:1px solid var\(--dsa-border\);[^}]*background:var\(--dsa-chat-card\)/u)
   assert.match(finalRules, /\.dsa-md-code-block pre\{[^}]*color:var\(--dsw-alias-label-primary\)/u)
-  assert.match(finalRules, /\.dsa-process-details summary\{[^}]*border:1px solid var\(--dsw-alias-border-l2\);[^}]*background:var\(--dsw-alias-interactive-bg-hover\);[^}]*color:var\(--dsw-alias-label-tertiary\)/u)
-  assert.match(finalRules, /\.dsa-process-details summary::before\{[^}]*background:var\(--dsw-alias-state-business-primary\)/u)
-  assert.match(finalRules, /\.dsa-process-body\{[^}]*background:var\(--dsw-alias-interactive-bg-hover\)/u)
+  assert.match(finalRules, /\.dsa-process-details summary\{[^}]*border:0;[^}]*background:transparent;[^}]*color:var\(--dsw-alias-label-tertiary\)/u)
+  assert.match(finalRules, /\.dsa-process-details summary::before\{[^}]*background:var\(--dsw-alias-label-caption\)/u)
+  assert.match(finalRules, /\.dsa-process-body\{[^}]*border:0;[^}]*border-left:1px solid var\(--dsw-alias-border-l3\);[^}]*background:transparent/u)
   assert.match(source, /--dsh-ws-blue:var\(--dsw-alias-state-business-primary\)/u)
   assert.doesNotMatch(finalRules, /#f4f4f5|#d8e7ff|#29292c|#19191b|#161617|#a7a7ac|#7aaaff/iu,
     'late workspace rules must not replace Host colors with a custom blue-gray palette')
@@ -1046,7 +1049,7 @@ test('conversation accents resolve status, focus and links through the Host prim
   assert.match(finalRules, /\.dsa-session-card:focus-visible[^}]*outline:var\(--dsw-focus-ring-width,2px\) solid var\(--dsa-accent\)/u)
   assert.match(finalRules, /\.dsa-decision-detail-link\{[^}]*color:var\(--dsa-accent\)/u)
   assert.match(source, /\.dsa-md-link\{color:var\(--dsw-alias-link,var\(--dsw-alias-state-business-primary\)\)/u)
-  assert.match(finalRules, /\.dsa-send-recovery\{[^}]*var\(--dsw-alias-state-error-primary,#F25A5A\)/u)
+  assert.match(finalRules, /\.dsa-main \.dsa-send-recovery-dot\{[^}]*state-error-primary/u)
 })
 
 /** Hook storage keyed by component path, so conditional drawers cannot steal
@@ -2249,7 +2252,7 @@ test('composer padding stays inside the responsive grid column', async () => {
       '375px expanded rightbar returns to the first column instead of covering main chat')
     assert.match(mobile, /\.dsa-main \.dsa-compose-area\{[^}]*padding:6px 0 22px/u)
     assert.match(mobile, /\.dsa-main \.dsa-composer\{left:0;width:100%\}/u)
-    assert.match(mobile, /\.dsa-main \.dsa-chat-home,\.dsa-main \.dsa-send-recovery\{left:0;width:min\(902px,calc\(100% - 24px\)\)\}/u)
+    assert.match(mobile, /\.dsa-main \.dsa-chat-home,\.dsa-main \.dsa-send-recovery\{left:0;width:min\(760px,calc\(100% - 24px\)\)\}/u)
 
     for (const [viewport, mainWidth] of [[375, 375], [700, 460], [1280, 836]]) {
       const composerWidth = Math.min(mainWidth, 902)
@@ -3366,7 +3369,7 @@ test('the default conversation page shows one title and a closed rail toggle', a
     'the composer stays on the page')
 })
 
-test('the empty home shows only the product mark and keeps the composer', async () => {
+test('the empty home keeps one short hint below the product mark and the composer', async () => {
   const card = await panelHarness({}, { homeVisible: true })
   const nodes = card.render()
   const home = nodes.find(node => node.props?.['data-conversation'] === 'home')
@@ -3375,9 +3378,11 @@ test('the empty home shows only the product mark and keeps the composer', async 
   assert.ok(homeNodes.some(node => node.type === 'img' && node.props?.className === 'dsa-home-mark'
     && /^data:image\/png;base64,/u.test(node.props.src)), 'the product mark is the only artwork')
   assert.equal(homeNodes.some(node => node.props?.['data-session-card'] === 'true'), false, 'no session cards remain')
-  assert.equal(homeNodes.some(node => node.props?.className === 'dsa-home-hint'), false, 'no hint line remains')
-  assert.equal(homeNodes.some(node => node.type === 'h1' || node.type === 'h2' || node.type === 'p'), false,
-    'no greeting text remains')
+  const hints = homeNodes.filter(node => node.props?.className === 'dsa-home-hint')
+  assert.equal(hints.length, 1, 'the empty state keeps a single hint line')
+  assert.match(textOf(hints[0]), /超级智能体/u)
+  assert.equal(homeNodes.some(node => node.type === 'h1' || node.type === 'h2'), false,
+    'no greeting heading remains')
   assert.ok(nodes.some(node => node.type === 'textarea'), 'the composer remains')
 })
 
@@ -3470,19 +3475,31 @@ test('conversation chrome omits reply, read and time divider furniture', async (
   }
 })
 
-test('the header title follows the first user message and truncates it', async () => {
+test('the header shows the product name on the main page and the session name in a session', async () => {
   const long = '这是一个很长的首条用户消息，需要在标题处截断到三十个字符以内显示'
-  const card = await panelHarness({ messages: [
-    { id: 'title-assistant', role: 'assistant', text: '先说话的是助手', at: 1 },
+  const main = await panelHarness({ routerRevision: 0, messages: [
     { id: 'title-user', role: 'user', text: long, at: 2 },
   ] }, { homeVisible: false })
-  const title = card.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
-  assert.equal(textOf(title), long.normalize('NFKC').trim().slice(0, 30),
-    'the header uses the first user message, truncated to 30 characters')
+  const mainTitle = main.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(mainTitle), '超级智能体', 'the main page keeps the fixed product name')
+
+  const session = await panelHarness({ sessionId: 'chat-title', messages: [
+    { id: 'title-user', role: 'user', text: long, at: 2 },
+  ], workbench: { name: '测试工作台', projects: [], runs: [], goals: [], inbox: [],
+    sessions: [{ sessionId: 'chat-title', title: '发布变更核对' }] } }, { homeVisible: false })
+  const sessionHeading = session.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(sessionHeading), '发布变更核对', 'a session detail keeps its own name')
+
+  const unnamed = await panelHarness({ sessionId: 'chat-title', messages: [
+    { id: 'title-user', role: 'user', text: long, at: 2 },
+  ] }, { homeVisible: false })
+  const fallback = unnamed.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(fallback), long.normalize('NFKC').trim().slice(0, 30),
+    'an unnamed session falls back to its opening request')
 
   const empty = await panelHarness({}, { homeVisible: true })
-  const fallback = empty.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
-  assert.equal(textOf(fallback), '超级智能体')
+  const emptyHeading = empty.render().find(node => node.type === 'h1' && node.props?.className === 'dsa-title')
+  assert.equal(textOf(emptyHeading), '超级智能体')
 })
 
 /** Click the single header rail toggle and return the fresh render. */
