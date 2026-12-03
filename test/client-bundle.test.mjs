@@ -379,6 +379,26 @@ test('ordinary conversation keeps assistant bubbles without legacy task cards or
   assert.equal(textOf(nodes).includes('阶段已完成。'), false, 'phase receipts do not add duplicate cards')
 })
 
+test('a failed turn is one short line under its user message, not an assistant reply', async () => {
+  const card = await panelHarness({
+    messages: [
+      { id: 'user-failed', role: 'user', text: '只回复一行：界面自检通过。', accepted: true, at: Date.now() },
+      { id: 'reply-user-failed', role: 'assistant', text: '这条消息未处理完成。 路由模型未返回有效指令，请重试。',
+        error: true, at: Date.now() },
+    ],
+  }, { defaultRailOpen: false, homeVisible: false })
+  const nodes = card.render()
+  assert.equal(nodes.some(node => node.props?.className === 'dsa-assistant-bubble'), false,
+    'the failed turn is not rendered as an assistant bubble')
+  assert.equal(textOf(nodes).includes('这条消息没有处理成功'), false)
+  const userRow = nodes.find(node => node.props?.['data-message-role'] === 'user')
+  assert.ok(userRow, 'the user message still renders')
+  const caption = [...walkTree(userRow)].find(node => node.props?.className === 'dsa-send-failure')
+  assert.ok(caption, 'the failure is one caption line in the user row')
+  assert.equal(textOf(caption), '处理失败，请重发')
+  assert.match(String(caption.props.title ?? ''), /路由模型未返回有效指令/u, 'the detail stays in the tooltip')
+})
+
 test('openRun ignores stale responses and retries after a failure', async () => {
   const originalFetch = globalThis.fetch
   const first = deferred()
@@ -747,7 +767,7 @@ test('user messages are right-aligned bubbles that fit their content', async () 
   const source = await readFile(clientPath, 'utf8')
   assert.match(source, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
   assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*max-width:78%/u)
-  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\)\{[^}]*padding:10px 14px[^}]*border-radius:16px 16px 6px 16px[^}]*background:var\(--dsw-alias-interactive-bg-hover-solid,var\(--dsw-alias-interactive-bg-hover,var\(--dsa-chat-surface\)\)\)[^}]*text-align:left/u)
+  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\):not\(\.dsa-send-failure\)\{[^}]*padding:10px 14px[^}]*border-radius:16px 16px 6px 16px[^}]*background:var\(--dsw-alias-interactive-bg-hover-solid,var\(--dsw-alias-interactive-bg-hover,var\(--dsa-chat-surface\)\)\)[^}]*text-align:left/u)
 })
 
 test('consecutive identical assistant messages collapse but different replies remain', async () => {
@@ -955,7 +975,8 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   assert.match(css, /\.dsa-main \.dsa-composer\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-send-recovery\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
-  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*padding:0[^}]*border:0[^}]*border-radius:0[^}]*background:transparent/u)
+  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*width:fit-content[^}]*padding:12px 16px[^}]*border-radius:16px 16px 16px 6px[^}]*background:var\(--dsa-chat-card\)/u,
+    'assistant replies are wrapped in a bubble like user messages')
   assert.doesNotMatch(css, /\.dsa-artifact-message-head\{[^}]*border-bottom:(?!0)[^}]*\}/u)
   assert.match(css, /\.dsa-artifact-message-body\{[^}]*padding:0/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-add\{[^}]*width:28px;height:28px[^}]*background:var\(--dsw-specific-selector\)/u)

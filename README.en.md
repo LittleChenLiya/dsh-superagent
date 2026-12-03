@@ -13,10 +13,10 @@ It is a plugin for DeepSeek Harness (`dsh`). After install, the sidebar has a **
 ## Install
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
 ```
 
-Desktop: **Plugins** → **Add plugin** → paste `@xiangyixie/dsh-superagent@0.27.9`. Restart DSH afterwards.
+Desktop: **Plugins** → **Add plugin** → paste `@xiangyixie/dsh-superagent@0.27.10`. Restart DSH afterwards.
 
 It runs on the model route of the session it is opened from, so **no extra API key**. You only configure `childProvider` / `childModel` when you want subtasks on a different model.
 
