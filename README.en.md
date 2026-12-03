@@ -65,6 +65,8 @@ It runs on the model route of the session it is opened from, so **no extra API k
 
 ## Docs
 
+If it saves you the job of juggling sessions, a star keeps it going: [Star the repo](https://github.com/LittleChenLiya/dsh-superagent)
+
 - [Full Chinese manual](README.zh.md) (every config key, troubleshooting, internals)
 - [Host compatibility](docs/host-compat.md)
 - [Changelog](CHANGELOG.md)

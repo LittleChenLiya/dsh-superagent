@@ -65,6 +65,8 @@ dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
 
 ## 文档
 
+如果它替你把多个会话之间的调度省下来了，点个 Star 让这件事继续做下去：[Star](https://github.com/LittleChenLiya/dsh-superagent)
+
 - [完整中文手册](README.zh.md)（配置项、故障排查、内部结构）
 - [宿主兼容性](docs/host-compat.md)
 - [更新记录](CHANGELOG.md)
