@@ -825,6 +825,41 @@ test('only an explicit composer send leaves SessionHome for Transcript', async (
   }
 })
 
+test('the first-run example sends one read-only goal and leaves Home', async () => {
+  const source = await readFile(clientPath, 'utf8')
+  assert.ok(source.includes('const EXAMPLE_GOAL'), 'the preset goal stays one constant, not prose repeated in the view')
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (route, options = {}) => {
+    requests.push({ route: String(route), body: options?.body ? String(options.body) : '' })
+    return String(route).endsWith('/router')
+      ? jsonResponse({ revision: 0, messages: [], facts: [], pending: 0 })
+      : jsonResponse({})
+  }
+  try {
+    const card = await panelHarness({ messages: [] }, { defaultRailOpen: false })
+    const home = card.render().find(node => node.props?.['data-conversation'] === 'home')
+    assert.ok(home, 'an empty conversation shows Home')
+    const buttons = [...walkTree(home)].filter(node => node.props?.['data-example'] === 'true')
+    assert.equal(buttons.length, 1, 'Home offers exactly one example action')
+    assert.equal(textOf(buttons[0]), '跑个示例看看')
+    assert.equal(buttons[0].props.disabled, false, 'the example is usable when the chat is available')
+    const notes = [...walkTree(home)].filter(node => node.props?.className === 'dsa-home-example-note')
+    assert.equal(notes.length, 1, 'the action states what it costs in one line')
+    assert.match(textOf(notes[0]), /不写文件/u)
+
+    await buttons[0].props.onClick()
+    const nodes = card.render()
+    assert.equal(nodes.some(node => node.props?.['data-conversation'] === 'home'), false,
+      'the example leaves Home the same way a typed send does')
+    const sent = requests.filter(entry => entry.route.includes('/message')).map(entry => entry.body).join('\n')
+    assert.match(sent, /不要改任何文件/u, 'the goal that was sent is the preset, not a rewrite')
+    assert.match(sent, /列出主要模块和入口/u)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('long user prompts collapse to two lines and expand only from the explicit control', async () => {
   const source = await readFile(clientPath, 'utf8')
   assert.match(source, /(?<!\.dsa-main )\.dsa-prompt-text\[data-expanded=false\]\{[^}]*display:-webkit-box;[^}]*-webkit-line-clamp:2;[^}]*-webkit-box-orient:vertical;[^}]*overflow:hidden/u,
