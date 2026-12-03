@@ -2,6 +2,24 @@
 
 # dsh-superagent
 
+Le das un objetivo y lo divide en líneas de trabajo que pueden correr en paralelo y las reparte entre sesiones. El avance de cada línea, lo que añades a mitad de camino y los entregables vuelven a una sola conversación, y al final recibes un resumen. Si reinicias el host, el trabajo continúa. Es un plugin de DeepSeek Harness (`dsh`).
+
+![Panel de tareas del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+
+## Instalar
+
+```bash
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+```
+
+Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`. Reinicia DSH después. Usa la misma ruta de modelo que la sesión, así que no necesita una API key adicional. La versión corta en inglés está en [README.en.md](README.en.md).
+
+Debajo queda el manual completo.
+
+---
+
+## Por qué existe
+
 Una persona puede seguir de tres a cinco sesiones a la vez. Pasado ese punto, te conviertes en el planificador: quién lleva qué parte, por dónde va, qué línea espera tu respuesta, dónde quedó el entregable. Cambiar de ventana, volver a explicar el contexto, reenviar el error a otra sesión y, al final, unir los resultados a mano.
 
 Yo llevo muchas sesiones a la vez: unas diseñan experimentos y descargan datos para un paper, una hace tareas de Xuexitong y DingTalk, varias avanzan en un juego, otra tramita un PR. El progreso se queda en el contexto de cada una y ninguna sabe que las demás existen. Así que las atiendo una por una: mando el siguiente prompt, busco qué sesión hizo antes tal tarea, reparto el trabajo y gestiono las sesiones: crear, archivar, borrar.
@@ -21,10 +39,10 @@ Hacerlo a mano se ve así:
 
 ## Puesta en marcha en 30 segundos
 
-1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`. CLI:
+1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`. CLI:
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
    ```
 
    Después, **reinicia DSH**. La ruta por defecto usa `deepseek-official` / `deepseek-flash`; pon la clave en el entorno que inicia el host: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
@@ -65,12 +83,12 @@ Tres pasos. La versión de escritorio y la línea de comandos usan el mismo plug
 
 ### 1. Instalar
 
-Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/dsh-superagent@0.27.8` → instalar.
+Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/dsh-superagent@0.27.9` → instalar.
 
 Línea de comandos:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
 ```
 
 Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
@@ -1189,7 +1207,7 @@ Medido en un host real: con dos workers dormidos en una llamada al modelo que ig
 
 | Lo que ves | Significado | Qué hacer |
 | --- | --- | --- |
-| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/dsh-superagent`; reinstala con `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.8` y busca líneas `[dsh-superagent]` en el log del host. |
+| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/dsh-superagent`; reinstala con `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.9` y busca líneas `[dsh-superagent]` en el log del host. |
 | `Cannot find module .../lib/control.js` (o `watch.js` / `report.js` / `wizard.js`), o `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` en el log del host | La copia de ese profile está incompleta: un `add` interrumpido deja una extracción a medias. Los puntos de entrada desde 0.14.3 indican directamente qué archivo falta. El paquete publicado no es la causa: cada versión incluye los treinta y cuatro archivos de `lib/`. | Elimina el directorio del plugin bajo `node_modules` del profile (el `@xiangyixie/dsh-superagent` con scope, o el `dsh-superagent` sin scope que deja una instalación antigua por tarball), y reinstala con el mismo comando `add`, incluyendo la versión. No copies archivos a mano. |
 | `[error] the model provider rejected the API key` | Falta la variable de entorno de la key en el proceso que arranca el host. | Exporta `DEEPSEEK_API_KEY` (la ruta por defecto) o la variable que declare tu ruta, y reinicia `dsh`. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | La ruta del profile no tiene credenciales en el entorno. | Define la variable de entorno correspondiente a esa ruta y reinicia. La línea de error indica el nombre de la ruta; guíate por ella, no por este documento. |

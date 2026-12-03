@@ -2,6 +2,24 @@
 
 # dsh-superagent
 
+目標を1つ渡すと、並行できるタスクラインに分解してセッションに割り当てます。各ラインの進捗、途中で足した要望、成果物はひとつの会話に戻り、終わるとサマリーが1つ出ます。ホストを再起動しても続きから走ります。DeepSeek Harness（`dsh`）のプラグインです。
+
+![デスクトップ版のタスクパネル](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+
+## インストール
+
+```bash
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+```
+
+デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`。インストール後に DSH を再起動します。セッションと同じモデルルートで動くため、追加の API key は要りません。短い英語説明は [README.en.md](README.en.md) にあります。
+
+以下は完全なマニュアルです。
+
+---
+
+## なぜ作ったか
+
 一人で同時に追えるセッションは、だいたい3〜5本です。それを超えると、あなたがスケジューラーになります。誰がどの部分を担当し、どこまで進み、どのラインが返事を待ち、成果物がどこにあるのか。ウィンドウを切り替え、背景を説明し直し、エラーを別のセッションに伝え、最後に結果をつなぎ合わせる。
 
 自分は普段、かなりの数のセッションを回しています。論文の実験設計とデータ収集をしているもの、学習通とDingTalkの課題をやっているもの、ゲーム開発を進めているものがいくつか、PRを処理しているものがひとつ。どれも進捗は自分のコンテキストに閉じていて、互いの存在を知りません。だから自分が1本ずつ面倒を見ることになります。次のプロンプトを送り、この作業は前にどのセッションがやったのか探し、仕事を割り振り、セッション自体を作成・アーカイブ・削除する。
@@ -21,10 +39,10 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ## 30秒で始める
 
-1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8`。CLI：
+1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`。CLI：
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
    ```
 
    完了後に **DSH を再起動**。既定ルートは `deepseek-official` / `deepseek-flash`。ホストを起動する環境に key を入れる：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。
@@ -65,12 +83,12 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ### 1. インストール
 
-デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.8` を入力 → インストール。
+デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9` を入力 → インストール。
 
 コマンドライン：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.8
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
 ```
 
 インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
@@ -956,7 +974,7 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 | 表示されるもの | 意味 | 対処 |
 | --- | --- | --- |
-| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.8` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
+| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.9` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
 | `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/dsh-superagent`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
 | `[error] the model provider rejected the API key` | ホストを起動したプロセスに key 環境変数がない。 | `DEEPSEEK_API_KEY`（デフォルトルート）またはあなたのルートが宣言する変数を export して `dsh` を再起動する。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile のルートに環境内の資格情報がない。 | そのルートに対応する環境変数を設定して再起動する。エラー行にルート名が書かれているので、それに従い、本文に従わない。 |
