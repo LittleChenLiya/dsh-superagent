@@ -13,10 +13,10 @@
 ## 装
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
 ```
 
-桌面端也可以：侧边栏 **插件** → **Add plugin** → 粘贴 `@xiangyixie/dsh-superagent@0.27.10`。装完重启 DSH。
+桌面端也可以：侧边栏 **插件** → **Add plugin** → 粘贴 `@xiangyixie/dsh-superagent@0.27.11`。装完重启 DSH。
 
 它跟你当前会话走同一条模型路由，**不额外要 key**。只有你想让子任务换一个模型时，才需要配 `childProvider` / `childModel`。
 

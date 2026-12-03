@@ -9,10 +9,10 @@
 ## インストール
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
 ```
 
-デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10`。インストール後に DSH を再起動します。セッションと同じモデルルートで動くため、追加の API key は要りません。短い英語説明は [README.en.md](README.en.md) にあります。
+デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`。インストール後に DSH を再起動します。セッションと同じモデルルートで動くため、追加の API key は要りません。短い英語説明は [README.en.md](README.en.md) にあります。
 
 以下は完全なマニュアルです。
 
@@ -39,10 +39,10 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ## 30秒で始める
 
-1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10`。CLI：
+1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`。CLI：
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
    ```
 
    完了後に **DSH を再起動**。既定ルートは `deepseek-official` / `deepseek-flash`。ホストを起動する環境に key を入れる：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。
@@ -83,12 +83,12 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ### 1. インストール
 
-デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10` を入力 → インストール。
+デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11` を入力 → インストール。
 
 コマンドライン：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
 ```
 
 インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
@@ -974,7 +974,7 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 | 表示されるもの | 意味 | 対処 |
 | --- | --- | --- |
-| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.10` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
+| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.11` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
 | `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/dsh-superagent`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
 | `[error] the model provider rejected the API key` | ホストを起動したプロセスに key 環境変数がない。 | `DEEPSEEK_API_KEY`（デフォルトルート）またはあなたのルートが宣言する変数を export して `dsh` を再起動する。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile のルートに環境内の資格情報がない。 | そのルートに対応する環境変数を設定して再起動する。エラー行にルート名が書かれているので、それに従い、本文に従わない。 |

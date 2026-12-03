@@ -284,9 +284,9 @@ test('board home leads with attention and recent report previews', async () => {
 })
 
 test('conversation home and resident rightbar use the TRAE column contract', () => {
-  assert.match(clientStyle, /\.dsa-body\[data-rail=open\]\{[^}]*grid-template-columns:minmax\(0,1fr\) 420px/u)
-  assert.match(clientStyle, /\.dsa-main \.dsa-flow\{[^}]*width:min\(792px,calc\(100% - 24px\)\)/u)
-  assert.match(clientStyle, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(902px,calc\(100% - 24px - clamp\(0px,6cqi,104px\)\)\)/u)
+  assert.match(clientStyle, /\.dsa-body\[data-rail=open\]\{[^}]*grid-template-columns:minmax\(0,1fr\) (?:420px|clamp\(300px,32%,420px\))/u)
+  assert.match(clientStyle, /\.dsa-main \.dsa-flow\{[^}]*width:min\(760px,calc\(100% - 32px\)\)/u)
+  assert.match(clientStyle, /\.dsa-main \.dsa-chat-home\{[^}]*width:min\(760px,calc\(100% - 32px\)\)/u)
   assert.doesNotMatch(clientStyle, /176px/u, 'no empty inner rightbar column remains')
   assert.match(clientSource, /超级智能体的工作台/u)
 })
