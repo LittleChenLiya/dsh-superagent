@@ -147,6 +147,7 @@
   },
   "scripts": {
     "test": "node --test --test-concurrency=2 \"test/*.test.mjs\"",
+    "check": "npm test && npm run check-pack",
     "check-pack": "node scripts/check-pack.mjs",
     "benchmark:parity": "node scripts/benchmark-parity.mjs",
     "test:host-integration": "node --test --test-concurrency=2 test/wizard.test.mjs test/doctor.test.mjs test/host-integrations.test.mjs test/console-integrations.test.mjs test/plan-preview.test.mjs test/automation-rules.test.mjs test/plugin.test.mjs"

@@ -5,8 +5,7 @@
 ## 命令
 
 ```bash
-npm test            # 自动跑 test/*.test.mjs，不联网
-npm run check-pack  # 检查发布包会不会漏文件
+npm run check       # 测试 + 发布包完整性 + 目录守卫
 ```
 
 ## 不要做的事
@@ -35,3 +34,4 @@ npm run check-pack  # 检查发布包会不会漏文件
 
 - 未完成的工作留在工作区并写清状态，不提交半成品。
 - 同一仓库的并行工作用独立 worktree 和独立分支，不在主工作树里来回切分支。
+- 本地派活、验收和发版流程见 [docs/local-ai-workflow.md](docs/local-ai-workflow.md)。

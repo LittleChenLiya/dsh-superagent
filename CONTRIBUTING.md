@@ -7,11 +7,10 @@
 需要 Node >= 24.9.0。这个包没有运行时依赖，不用装任何东西。
 
 ```bash
-npm test            # node:test，不联网
-npm run check-pack  # 检查 npm pack 会不会漏掉被 import 的文件
+npm run check       # 测试 + 发布包完整性 + 目录守卫
 ```
 
-提交前两条都要绿。CI 在 ubuntu 和 windows 上各跑一次 `npm test`。
+提交前跑这一条。CI 在 ubuntu 和 windows 上各跑一次 `npm test`。
 
 ## 代码放哪
 
