@@ -9,10 +9,10 @@
 ## 설치
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
 ```
 
-데스크톱: **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`. 설치 후 DSH를 재시작합니다. 세션과 같은 모델 라우트로 동작하므로 추가 API key는 필요 없습니다. 짧은 영어 설명은 [README.en.md](README.en.md)에 있습니다.
+데스크톱: **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10`. 설치 후 DSH를 재시작합니다. 세션과 같은 모델 라우트로 동작하므로 추가 API key는 필요 없습니다. 짧은 영어 설명은 [README.en.md](README.en.md)에 있습니다.
 
 아래는 전체 설명서입니다.
 
@@ -39,10 +39,10 @@ dsh-superagent는 그 층을 대신 맡습니다. 목표를 한 문장 건네면
 
 ## 30초 시작하기
 
-1. **설치.** 데스크톱: **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9`. CLI:
+1. **설치.** 데스크톱: **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10`. CLI:
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
    ```
 
    설치 후 **DSH 재시작**. 기본 라우트는 `deepseek-official` / `deepseek-flash`이며, 호스트를 시작하는 환경에 key를 넣습니다: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
@@ -83,12 +83,12 @@ dsh-superagent는 그 층을 대신 맡습니다. 목표를 한 문장 건네면
 
 ### 1. 설치
 
-데스크톱: 사이드바 **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.9` 입력 → 설치.
+데스크톱: 사이드바 **플러그인** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.10` 입력 → 설치.
 
 명령줄:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.9
+dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
 ```
 
 설치 후 **DSH를 재시작**하세요. 플러그인은 호스트가 시작될 때 한 번만 로드됩니다. 「발견」 페이지에서 [플러그인 인덱스](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)를 추가한 뒤 그 인덱스에서 설치할 수 있습니다. 업그레이드는 항상 먼저 `remove`한 다음 `add`합니다.
@@ -1206,7 +1206,7 @@ owner가 제때 응답하지 않으면, 응답은 `cancelled`가 아니라
 
 | 당신이 보는 것 | 의미 | 어떻게 할까 |
 | --- | --- | --- |
-| `superagent_*` 도구가 없음 | bundle 행이 붙지 않았거나, 호스트가 플러그인 로드를 거부함. | `--dump-config`를 실행해 `@xiangyixie/dsh-superagent` 블록을 확인하고, `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.9`로 재설치하며, 호스트 로그에서 `[dsh-superagent]` 행을 찾으세요. |
+| `superagent_*` 도구가 없음 | bundle 행이 붙지 않았거나, 호스트가 플러그인 로드를 거부함. | `--dump-config`를 실행해 `@xiangyixie/dsh-superagent` 블록을 확인하고, `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.10`로 재설치하며, 호스트 로그에서 `[dsh-superagent]` 행을 찾으세요. |
 | `Cannot find module .../lib/control.js`(또는 `watch.js` / `report.js` / `wizard.js`), 또는 호스트 로그의 `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | 그 profile의 사본이 불완전함 — 중단된 `add`가 결함 있는 압축 해제를 남김. 0.14.3부터의 진입점은 누락된 파일을 직접 지목함. 배포된 패키지가 원인은 아님: 모든 버전이 서른네 개 `lib/` 파일을 모두 포함함. | profile의 `node_modules` 아래 그 플러그인 디렉터리(scope가 있는 `@xiangyixie/dsh-superagent`, 또는 이전 tarball 설치가 남긴 scope 없는 `dsh-superagent`)를 삭제하고, 같은 `add` 명령으로 버전 번호를 붙여 재설치하세요. 파일을 손으로 복사해 넣지 마세요. |
 | `[error] the model provider rejected the API key` | 호스트를 시작한 그 프로세스에 key 환경 변수가 없음. | `DEEPSEEK_API_KEY`(기본 라우트) 또는 당신의 라우트가 선언한 변수를 export한 뒤 `dsh`를 재시작하세요. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile의 라우트에 환경에 자격 증명이 없음. | 그 라우트에 해당하는 환경 변수를 설정하고 재시작하세요. 오류 행에 라우트 이름이 적혀 있으니 그것을 기준으로 하고, 이 문서를 따르지 마세요. |
