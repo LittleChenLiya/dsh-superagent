@@ -22,7 +22,7 @@ It runs on the model route of the session it is opened from, so **no extra API k
 
 ## Use it
 
-1. Click **Superagent** in the sidebar. CLI host: open the local console address it prints.
+1. Click **Superagent** in the sidebar. CLI host: open the local console address it prints. If you would rather not invent a goal, press **跑个示例看看**: it runs one read-only goal on the repository you opened, in three parallel lines, and ends in one getting-started note. No files are changed.
 2. Say one sentence:
 
    > Wrap up this week: group the feedback in feedback.csv into three recurring themes, then write a one-page 0.8.0 release note. Put both in deliverables/.
