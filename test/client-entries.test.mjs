@@ -105,8 +105,11 @@ test('the compact rail removes duplicate actions and global directories', () => 
   assert.ok(source.includes('.dsa-workbench-tab[aria-selected=true]{border-bottom-color:'), 'the active tab indicator stays at the bottom')
   assert.equal(source.includes('.dsa-root:has(.dsa-body[data-rail=open]) .dsa-header{min-height:44px;height:44px}'), false,
     'opening the rail leaves the main header height untouched')
-  assert.ok(source.includes('grid-template-columns:224px minmax(0,1fr) 348px'), 'the desktop workbench keeps a fixed third column')
+  assert.ok(source.includes('grid-template-columns:224px minmax(0,1fr) clamp(300px,32%,420px)'), 'the desktop workbench sizes its third column by container percentage')
   assert.ok(source.includes('.dsa-workbench{grid-column:3;grid-row:1;border-left:1px solid var(--dsh-ws-line-soft)'), 'one workbench divider separates the third column')
+  assert.ok(source.includes('dsh-resource://subagentchat/session/'), 'worker rows hand off to the native subagent chat address')
+  assert.ok(source.includes("ctx.get('sidebarRight')"), 'the rail resolves the right Sidebar navigation service lazily')
+  assert.ok(source.includes("'data-child-session': session.childId"), 'worker rows expose their child session id')
   assert.doesNotMatch(source, /\.dsa-root:has\(\.dsa-body\[data-rail=open\]\)::after/u, 'the rail does not draw a second root divider')
   assert.ok(!source.includes('querySelector(\'[aria-label="关闭侧栏"]\')'), 'drawer focus never targets the removed close button')
   assert.ok(source.includes("tabIndex: -1, ref: rootRef"), 'the shell root remains the last-resort focus fallback')
