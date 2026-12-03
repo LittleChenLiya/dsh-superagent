@@ -10,6 +10,8 @@ It is a plugin for DeepSeek Harness (`dsh`). After install, the sidebar has a **
 
 ![Desktop task panel: two lines done, one waiting on your decision](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
 
+![One example action on the empty state, three parallel lines, one merged note](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+
 ## Install
 
 ```bash

@@ -10,6 +10,8 @@
 
 ![桌面端任务面板：两项已完成，一项停在「待你决定」](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
 
+![首屏一个示例入口，点下去三路并行，跑完给一份汇总](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+
 ## 装
 
 ```bash
