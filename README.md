@@ -1,44 +1,81 @@
 [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-# dsh-superagent
+# teamlead
 
-[![npm](https://img.shields.io/npm/v/@xiangyixie/dsh-superagent.svg)](https://www.npmjs.com/package/@xiangyixie/dsh-superagent) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+一句话说清要做什么，它拆成几条并行的任务线，交给几个子 agent 跑，最后合并成一份报告。
 
-你说一句目标，它拆成几条能并行的任务线，派给会话去跑；进度、你中途补的要求和产物回到同一条对话；跑完给一份汇总。宿主重启后接着跑。
+装不装宿主都能用：独立命令行、Claude Code / Cursor 的 MCP 工具、DeepSeek Harness 插件，三种入口共用同一套引擎。
 
-用在 DeepSeek Harness（`dsh`）上，装完侧边栏多一个「超级智能体」。
-
-![桌面端任务面板：两项已完成，一项停在「待你决定」](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+[![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 ![首屏一个示例入口，点下去三路并行，跑完给一份汇总](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
 
-## 装
+## 一条命令
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+npx -y @xiangyixie/teamlead run "把 feedback.csv 的反馈归成三类高频问题，再写一页 0.8.0 的发布说明，两份都放进 deliverables/"
 ```
 
-桌面端也可以：侧边栏 **插件** → **Add plugin** → 粘贴 `@xiangyixie/dsh-superagent@0.27.11`。装完重启 DSH。
+它按这个顺序做事：
 
-它跟你当前会话走同一条模型路由，**不额外要 key**。只有你想让子任务换一个模型时，才需要配 `childProvider` / `childModel`。
+1. 读一遍工作目录，把目标拆成能并行的子任务。
+2. 用你机器上已经装好、已经登录的 agent 命令跑子任务（默认 `claude`，也可以 `--backend codex`）。
+3. 盯每条线的进度；失败的留下原因，不假装成功。
+4. 合并成一份报告，直接打印出来。
 
-## 用
+进度和报告都写在 `~/.teamlead/state`，进程被杀掉也不会丢：
 
-1. 侧边栏点 **超级智能体**（命令行宿主：打开它打印的本地控制台地址）。第一次打开不想自己想目标，就点「跑个示例看看」：它在当前仓库上跑一条只读目标，三路并行，给一份上手说明，不改任何文件。
-2. 说一句：
+```bash
+teamlead status <runId> --wait 600   # 接着等，直到结束或超时
+teamlead report <runId>              # 只打印合并报告
+teamlead cancel <runId>              # 停掉还在跑的
+teamlead list                        # 最近的运行
+teamlead doctor                      # 用的是哪个命令、状态存在哪
+```
 
-   > 这周的活一起收一下：把 feedback.csv 的反馈归成三类高频问题，再写一页 0.8.0 的发布说明，两份都放到 deliverables/。
+先跑一次 `teamlead doctor`，它会告诉你 `claude` / `codex` 找不找得到。子 agent 用的是这两个命令自己的登录状态，teamlead 不存 key。
 
-3. 它判断哪些能并行，拆成几路同时跑。哪路要改，直接在里面说一句，不用重述背景。
-4. 越界或要提权的地方停一次问你，其余跑完给汇总，产物点开就能看。
+换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
 
-![任务线：一条进行中、一条已完成，步骤和产物都挂在同一条对话里](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+## 接到 Claude Code / Cursor（MCP）
 
-![要动工作区外的文件时，它把来源、路径、理由放在一张卡上等你决定](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+在 MCP 配置里加一段，就能在自己的对话里直接派活：
 
-## 和开一堆标签页的区别
+```json
+{
+  "mcpServers": {
+    "teamlead": { "command": "npx", "args": ["-y", "@xiangyixie/teamlead", "mcp"] }
+  }
+}
+```
 
-|  | 手动开多个会话 | dsh-superagent |
+它暴露五个工具：`teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。模型可以用 `waitSeconds` 等结果，也可以先拿 `runId` 再回来查。
+
+## 在 DeepSeek Harness 里用
+
+装成插件后，侧边栏多一个「超级智能体」入口：每条任务线的进度、你中途补的要求、审批卡和产物都在同一条对话里，宿主重启后接着跑。
+
+```bash
+dsh plugin --profile web add @xiangyixie/teamlead
+```
+
+装完重启 DSH。插件跟当前会话走同一条模型路由，不用另配 key。
+
+### 任务线卡：几条活一起跑
+
+![控制台对话里的任务线卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+
+### 全部完成：汇总与产物
+
+![全部完成的汇总与产物](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+
+### 需要你点头时，才出现一张卡
+
+![等待决定的审批卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+
+## 和开一堆会话的区别
+
+|  | 手动开多个会话 | teamlead |
 | --- | --- | --- |
 | 派活 | 逐个写 prompt、重讲项目背景 | 一句目标，它按依赖拆线路 |
 | 进度 | 切窗口挨个看，自己记谁在哪一步 | 每条线的进度回到同一处 |
@@ -50,7 +87,7 @@ dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
 
 - 简单任务直接做；复杂任务拆成可并行的子任务，默认最多四条同时跑。
 - 先读仓库本体（模块、入口、依赖、约定），派活前知道该动哪里；不调付费模型，不改源码。
-- 每条线的进度、你补的要求和产物都在同一条对话里。
+- 每条线的进度、你补的要求和产物都在同一条对话里；独立运行时它们落在状态目录里，随时能翻。
 - 任务结束写决策、踩过的坑和下一步；下次规划前带上相关的。笔记可搜、可改、可删，每条带时间和来源。
 - 用户画像默认开启，存事实、偏好和带理由的决策，跨项目复用，单独存放。
 - 浏览器和 Windows 桌面控制在后台跑，不抢焦点；危险动作仍要你确认。
@@ -61,9 +98,13 @@ dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
 ## 边界
 
 - 一次调用就能答完的活，用它是负收益。
-- 子任务只支持一层委派，共用 DSH 的凭据，插件自己不存 key。
+- 子任务只支持一层委派；独立运行时不存凭据，直接用你已装的 agent 命令登录状态。
 - 本地控制台只监听 `127.0.0.1`，启动时生成新 token，请求要带 `Authorization: Bearer`，Host 头不是本机地址直接拒绝。
 - 桌面控制默认在后台操作；需要绕过确认的提权动作，要你在卡上点同意。
+
+## 从旧名升级
+
+这个项目原来叫 `dsh-superagent`，包名是 `@xiangyixie/dsh-superagent`。现在对外统一叫 teamlead，安装名是 `@xiangyixie/teamlead`；已装好的旧包继续可用，升级时先 `remove` 再 `add`。DSH 里的插件 id、工具名（`superagent_*`）和状态目录都没变，旧会话和旧状态不用迁移。
 
 ## 文档
 

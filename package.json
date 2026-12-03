@@ -1,7 +1,7 @@
 {
-  "name": "@xiangyixie/dsh-superagent",
+  "name": "@xiangyixie/teamlead",
   "version": "0.27.11",
-  "description": "长周期自主执行插件：一个目标拆成可并行的子任务，交付一份合并报告，重启后仍可继续。",
+  "description": "组长：把一个目标拆成几条并行的任务线，交给几个子 agent 跑，最后合并成一份报告。装不装宿主都能用。",
   "author": "Admire (LittleChenLiya)",
   "type": "module",
   "repository": {
@@ -20,7 +20,9 @@
     "dsh-superagent-doctor": "bin/doctor.js",
     "dsh-superagent-archive": "bin/archive.js",
     "dsh-superagent-sync": "bin/sync.js",
-    "dsh-superagent-workbench": "bin/workbench.js"
+    "dsh-superagent-workbench": "bin/workbench.js",
+    "teamlead": "bin/teamlead.js",
+    "teamlead-mcp": "bin/teamlead-mcp.js"
   },
   "exports": {
     ".": "./lib/entry.js",
@@ -130,6 +132,11 @@
     "lib/repo-wiki.js",
     "lib/ontology.js",
     "lib/ontology/schema.json",
+    "lib/agent-cli.js",
+    "lib/standalone.js",
+    "lib/mcp-server.js",
+    "bin/teamlead.js",
+    "bin/teamlead-mcp.js",
     "lib/runtime-view.js",
     "lib/share.js",
     "lib/skill-import.js",
@@ -161,7 +168,10 @@
     "cordis",
     "agent",
     "autonomous",
-    "subagent"
+    "subagent",
+    "multi-agent",
+    "orchestration",
+    "cli"
   ],
   "license": "MIT",
   "dsh": {

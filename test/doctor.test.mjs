@@ -18,7 +18,7 @@ import {
   TOOL_NAMES,
 } from '../lib/doctor.js'
 
-const NAME = '@xiangyixie/dsh-superagent'
+const NAME = '@xiangyixie/teamlead'
 
 async function tempRoot(t) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-doctor-'))
@@ -155,7 +155,7 @@ test('a complete copy passes every blocking check', async t => {
     assert.equal(checkOf(result, id).status, 'pass', `${id}: ${checkOf(result, id).detail.join(' | ')}`)
   }
   assert.equal(result.ok, true)
-  assert.equal(checkOf(result, 'tools').detail[0], '15/15 expected tools are registered')
+  assert.equal(checkOf(result, 'tools').detail[0], `${TOOL_NAMES.length}/${TOOL_NAMES.length} expected tools are registered`)
 })
 
 test('a files whitelist that drops an imported module is caught, with the entry to add', async t => {
@@ -222,9 +222,9 @@ test('a lost tool registration is counted against the expected set', async t => 
   const result = await runDoctor({ packageRoot: root, profile: null, online: false })
   const tools = checkOf(result, 'tools')
   assert.equal(tools.status, 'fail')
-  assert.match(tools.detail[0], /registered 4 of 15 expected tools/)
+  assert.match(tools.detail[0], new RegExp(`registered 4 of ${TOOL_NAMES.length} expected tools`))
   assert.match(tools.detail.join('\n'), /superagent_resume/)
-  assert.equal(readRegisteredTools(indexSource({ imported: [], tools: TOOL_NAMES })).length, 15)
+  assert.equal(readRegisteredTools(indexSource({ imported: [], tools: TOOL_NAMES })).length, TOOL_NAMES.length)
 })
 
 test('only ungated registrations count as resident tools', () => {
@@ -250,7 +250,7 @@ test('the registry comparison hashes the published tarball and names what differ
 
   const match = await auditRegistry({ packageRoot: root, fetchImpl: fakeRegistry(tarball) })
   assert.equal(match.status, 'pass', match.detail.join(' | '))
-  assert.match(match.detail[0], /match @xiangyixie\/dsh-superagent@0\.10\.0 by sha256/)
+  assert.match(match.detail[0], /match @xiangyixie\/teamlead@0\.10\.0 by sha256/)
 
   await writeFile(root, 'lib/store.js', 'export const value = 2\n')
   const mismatch = await auditRegistry({ packageRoot: root, fetchImpl: fakeRegistry(tarball) })
@@ -272,7 +272,7 @@ test('the registry comparison hashes the published tarball and names what differ
 test('a profile without the bundle row is reported as installed but not mounted', async t => {
   const root = await tempRoot(t)
   const profile = path.join(root, 'profiles', 'web')
-  const installed = path.join(profile, 'node_modules', '@xiangyixie', 'dsh-superagent')
+  const installed = path.join(profile, 'node_modules', '@xiangyixie', 'teamlead')
   await createPackage(installed)
   await writeFile(profile, 'cordis.yml', '[]\n')
   await writeFile(profile, 'package.json', `${JSON.stringify({
@@ -297,7 +297,7 @@ test('a profile without the bundle row is reported as installed but not mounted'
   const bundle = checkOf(unmounted, 'bundle')
   assert.equal(bundle.status, 'fail')
   assert.match(bundle.detail.join('\n'), /never loaded/)
-  assert.match(bundle.fix, /dsh plugin --profile web add @xiangyixie\/dsh-superagent@0\.10\.0/)
+  assert.match(bundle.fix, /dsh plugin --profile web add @xiangyixie\/teamlead@0\.10\.0/)
   assert.equal(unmounted.ok, false)
 })
 

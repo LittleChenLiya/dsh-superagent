@@ -1,10 +1,38 @@
 中文 | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-# dsh-superagent
+# teamlead
 
-把一句目标交给它，它自己拆成几条并行的任务线，跑完在一条对话里汇总；你只在关键判断时被叫一次。
+把一句目标交给它，它自己拆成几条并行的任务线，跑完汇总成一份报告；你只在关键判断时被叫一次。装不装宿主都能用。
 
 ![桌面端侧边栏的「超级智能体」入口](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
+
+## 不想装宿主：一条命令
+
+```bash
+npx -y @xiangyixie/teamlead run "把 feedback.csv 的反馈归成三类高频问题，再写一页 0.8.0 的发布说明，两份都放进 deliverables/"
+```
+
+子任务用你机器上已经装好、已经登录的 `claude` 或 `codex` 跑；状态写在 `~/.teamlead/state`，进程被杀掉也不会丢：
+
+```bash
+teamlead status <runId> --wait 600   # 接着等，直到结束或超时
+teamlead report <runId>              # 只打印合并报告
+teamlead doctor                      # 先检查 claude / codex 找不找得到
+```
+
+换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
+
+Claude Code / Cursor 里想直接派活，就把下面这段加进 MCP 配置（暴露 `teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel` 五个工具）：
+
+```json
+{
+  "mcpServers": {
+    "teamlead": { "command": "npx", "args": ["-y", "@xiangyixie/teamlead", "mcp"] }
+  }
+}
+```
+
+下面这一节说的是 DeepSeek Harness 里的用法。
 
 ## 你现在的麻烦
 
@@ -36,12 +64,12 @@ dsh-superagent 把这件事接过去：你说一句目标，它负责拆、负�
 
 ### 1. 装
 
-桌面端：侧边栏 **插件** → **Add plugin** → 输入 `@xiangyixie/dsh-superagent@0.27.11` → 安装。
+桌面端：侧边栏 **插件** → **Add plugin** → 输入 `@xiangyixie/teamlead` → 安装。
 
 命令行：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
 装完**重启 DSH**（插件只在宿主启动时加载一次）。也可以从「发现」页添加[插件索引](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)一键安装；升级一律先 `remove` 再 `add`。
@@ -74,7 +102,7 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 
 **能不能不装桌面端？**
 
-能。插件挂在 DeepSeek Harness 上，`dsh --profile web` 起的本地宿主同样有控制台、任务线和审批卡；桌面端只是多了侧边栏入口，省去记地址。
+能。也可以连 DSH 一起不装：用上面的 `npx -y @xiangyixie/teamlead run`，或者接成 MCP 工具。装 DSH 时，`dsh --profile web` 起的本地宿主同样有控制台、任务线和审批卡；桌面端只是多了侧边栏入口，省去记地址。
 
 **开销大概多少？**
 
@@ -87,7 +115,8 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 ## 环境要求
 
 - Node `>= 24.9.0`。
-- DeepSeek Harness `>= 0.2.2-rc.1 < 0.3.0`，并带 base bundle（`tools`、`agents`、`subagents`）。
+- 想单独运行：装好并登录 `claude` 或 `codex` 其中一个命令行（`teamlead doctor` 会检查）。
+- 想在 DSH 里用：DeepSeek Harness `>= 0.2.2-rc.1 < 0.3.0`，并带 base bundle（`tools`、`agents`、`subagents`）。
 - 一条能调用工具的模型路由，且 key 已放进环境。
 
 ## 配置
@@ -151,6 +180,8 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 | `repoWiki.maxBytes` | `8388608` | 单次扫描纳入的总字节上限。 |
 | `repoWiki.maxDepth` | `8` | 目录扫描深度上限。 |
 | `repoWiki.contextChars` | `5000` | 注入执行上下文的知识字符预算。 |
+| `ontology.enabled` | `false` | 实体关系图（模块、文件、run、产物、证据），带 schema 约束校验。关闭时工具不注册，run 结束也不写入。 |
+| `ontology.maxNodes` | `5000` | 单个项目图里的实体数上限；超出会标记截断。 |
 | `keepRuns` | `0` | 挂载时删除早于这么多天的终态 run；`0` 全部保留。 |
 | `guard` | 开 | worker 的路径与命令策略。每一项默认值和背后的理由见[worker 安全护栏](#worker-安全护栏)。 |
 | `audit` | `true` | 只追加的审计轨迹。它只观察；关掉只会去掉轨迹，不会改变 run 的行为。 |
@@ -406,7 +437,7 @@ cost: ¥0.0952 + $0.0248 (estimate; all models priced)
 
 ```json
 {
-  "@xiangyixie/dsh-superagent": {
+  "@xiangyixie/teamlead": {
     "runtime": {
       "enabled": true,
       "browser": {
@@ -497,9 +528,9 @@ cost: ¥0.0952 + $0.0248 (estimate; all models priced)
 
 如果目标有两个及以上可独立交付的产物，或含“先做 A 才能做 B”的前置依赖，就用 `superagent_start`，不要用宿主自带的 `subagent` 自己编排：只有 run 会留下计划、并行时序和一份合并报告。每个会话开始时只会收到一次同样意思的简短提示（不再每个 turn 重复），子会话不会收到。单一动作（一次查询、一次编辑、一条命令、一段短文本）不必起 run，直接做。
 
-默认只声明 8 个常用工具（`superagent_start` / `status` / `list` / `cancel` / `resume` / `followup` / `answer` / `help`），这样每次请求固定带的工具说明很小。长期目标、定时任务、实时插话、跨 run 笔记、仓库 ontology、模板、审计这 7 个工具按需展开：先调用一次 `superagent_help`，它们会在下一步自动出现在工具列表里，本会话之后一直可用。
+默认只声明 8 个常用工具（`superagent_start` / `status` / `list` / `cancel` / `resume` / `followup` / `answer` / `help`），这样每次请求固定带的工具说明很小。长期目标、定时任务、实时插话、跨 run 笔记、仓库 ontology、模板、审计这 7 个工具按需展开；开启 `ontology.enabled` 后再多一个实体关系图工具。先调用一次 `superagent_help`，它们会在下一步自动出现在工具列表里，本会话之后一直可用。
 
-- `superagent_help()` 列出另外 7 个按需工具以及各自适用的场景，并为本会话展开它们。需要定时、长期目标、记忆、仓库知识、模板、审计或实时插话时先调用它。
+- `superagent_help()` 列出另外 7 个按需工具（开启 `ontology.enabled` 后为 8 个）以及各自适用的场景，并为本会话展开它们。需要定时、长期目标、记忆、仓库知识、实体关系图、模板、审计或实时插话时先调用它。
 - `superagent_start(goal, mode?, queue?, max_subtasks?, max_parallel?, deadline_minutes?, allow_duplicate?, wait_seconds?)`
   启动一次 run 并立刻返回 run id。`mode: "direct"` 让一个 worker 直接跑这个 goal，不要 planner 也不要 aggregator，并把该 worker 的回复原样作为报告返回——适合一次自成一体的查询、修改、检索或短写作，不适合可以并行拆开的目标。默认的 `mode: "planned"` 走完整的 planner → worker → 合并报告流程。计划中的子任务可以声明 `dependsOn` 另一个子任务：依赖方会等它，并在自己的 prompt 里拿到它的报告，而彼此独立的子任务仍然并行。依赖成环会在任何工作开始前否掉整个计划，依赖一个计划从未声明的任务则以原因跳过。两种模式产出相同的 run 记录、配额、deadline、取消和用量记账。`goal_mode: true` 增加一步验收，并在失败的轮次重新规划；见 [Goal 模式](#goal-模式)。
   `queue: true` 让 `maxActiveRuns` 占满时的启动改为等空位而不是失败：它返回 `status: "queued"` 以及
@@ -526,9 +557,11 @@ cost: ¥0.0952 + $0.0248 (estimate; all models priced)
 - `superagent_memory(action, key?, kind?, text?, scope?, query?, tags?, limit?)`
   列出、搜索、添加、更正或遗忘笔记本里的笔记。`set` 一个已存在的 key 会取代旧的；`forget` 撤回它。`scope` 指向 `rules`
   （项目规则）、`profile`（用户偏好），或 run scope。`search`
-  按 `query`（当前 goal 效果不错）和/或精确 `tags` 给笔记排序，于是相关的老笔记能被找到，而不只是最新的几条；笔记在设置时可以携带 `tags`。这个工具是增量的：另外十四个工具的参数和输出都不变。
+  按 `query`（当前 goal 效果不错）和/或精确 `tags` 给笔记排序，于是相关的老笔记能被找到，而不只是最新的几条；笔记在设置时可以携带 `tags`。这个工具是增量的：其他工具的参数和输出都不变。
 - `superagent_repo_wiki(action, project_path?, path?, query?, source_path?, target_path?, kind?, reason?)`
   生成、查看或查询本地仓库 ontology。`action` 支持 `generate`、`status`、`list`、`read`、`query`、`link`、`unlink`；不传 `project_path` 时使用当前会话工作区。知识卡和模块关系带真实文件行号来源，详见[仓库 ontology 与 RepoWiki](#仓库-ontology-与-repowiki)。
+- `superagent_ontology(action, project_path?, node?, query?, depth?, limit?, entity?, source?, target?, kind?, attributes?, format?)`
+  实体关系图。`build` 从仓库知识层重建 Module/File 与依赖；run 结束自动写入 Task → touches → File、produces → Artifact、evidences → Evidence；`query` 取 k 跳邻域，`assert`/`link` 手动补实体和关系，`validate` 检查四条约束（完成的任务必须有证据、产物必须归属任务、模块依赖不得成环、同 scope 冲突偏好必须 supersedes），`export` 输出 JSON-LD。默认关闭，需先在配置开启 `ontology.enabled`。
 - `superagent_template(action, id?, params?, template?, limit?)` 列出、展示、展开、保存或删除一个工作流模板：一个固定的 goal 骨架，带必需参数、适用场景和不适用场景。`expand` 返回一个普通 goal 字符串，`superagent_start` 会像对待手打的 goal 一样规划它；缺失或为空的参数会按名字被拒绝，而不是取默认值。模板不能设置限额、预算、模式或覆盖项，所以用模板永远不会扩大 run 的权限。内置 id 只读；自定义模板放在状态目录的模板目录下，那里的失败会被记录，但不会让 run 工具失效。
 - `superagent_schedule(action, id?, name?, goal?, template_id?, params?, cron?,
   every_minutes?, timezone?, miss_policy?, goal_mode?, acceptance?, max_rounds?,
@@ -798,7 +831,7 @@ _一份由 40 次真实宿主 run 渲染出来的报告顶部。完整页面—�
 从 profile 里已安装的那份副本运行：
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/watch.js"                          # live panel, Ctrl-C to stop
 node "$PKG/bin/report.js" --out report.html       # self-contained HTML page
 ```
@@ -826,7 +859,7 @@ worker 的重试链和它占 run 墙钟的比例列在结果旁边，所以一�
 **`doctor`** 在宿主之前回答"装是装上了，为什么什么都不工作？"。它只读：不安装、不挂载、不修改 profile。每项检查一个块——导入的文件对 `files` 白名单、声明的文件对磁盘实况、已安装副本对同版本已发布的 tarball、profile 的 bundle 注册，以及注册的十三个工具——每个失败后面跟着能修好它的命令。
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/doctor.js" --profile web
 node "$PKG/bin/doctor.js" --profile web --offline   # skip the registry hash check
 ```
@@ -844,7 +877,7 @@ node "$PKG/bin/doctor.js" --profile web --offline   # skip the registry hash che
 `status`。唯一的要求是 `git`——这个命令本身没有依赖。
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/sync.js" init git@github.com:me/superagent-state.git   # once per machine
 node "$PKG/bin/sync.js" push                                          # after runs finish
 node "$PKG/bin/sync.js" pull                                          # before starting work
@@ -1188,8 +1221,8 @@ SHA-256）。`--format html` 把同样的内容写成一个自包含
 
 | 你看到的 | 含义 | 怎么办 |
 | --- | --- | --- |
-| `superagent_*` 工具不存在 | bundle 行没挂上，或者宿主拒绝加载插件。 | 跑 `--dump-config` 查 `@xiangyixie/dsh-superagent` 块；用 `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.11` 重装，并在宿主日志里找 `[dsh-superagent]` 行。 |
-| `Cannot find module .../lib/control.js`（或 `watch.js` / `report.js` / `wizard.js`），或宿主日志里的 `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | 那个 profile 里的副本不完整——被中断的 `add` 会留下残缺的解包结果。0.14.3 起的入口会直接点名缺哪个文件。已发布的包不是原因：每个版本都带全部三十四个 `lib/` 文件。 | 删掉 profile 的 `node_modules` 下该插件的目录（带 scope 的 `@xiangyixie/dsh-superagent`，或旧 tarball 安装留下的无 scope 的 `dsh-superagent`），再用同一条 `add` 命令重装，并带上版本号。不要手工拷贝文件进去。 |
+| `superagent_*` 工具不存在 | bundle 行没挂上，或者宿主拒绝加载插件。 | 跑 `--dump-config` 查 `@xiangyixie/teamlead` 块；用 `dsh plugin --profile <p> add @xiangyixie/teamlead` 重装，并在宿主日志里找 `[dsh-superagent]` 行。 |
+| `Cannot find module .../lib/control.js`（或 `watch.js` / `report.js` / `wizard.js`），或宿主日志里的 `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | 那个 profile 里的副本不完整——被中断的 `add` 会留下残缺的解包结果。0.14.3 起的入口会直接点名缺哪个文件。已发布的包不是原因：每个版本都带全部三十四个 `lib/` 文件。 | 删掉 profile 的 `node_modules` 下该插件的目录（带 scope 的 `@xiangyixie/teamlead`，或旧 tarball 安装留下的无 scope 的 `dsh-superagent`），再用同一条 `add` 命令重装，并带上版本号。不要手工拷贝文件进去。 |
 | `[error] the model provider rejected the API key` | 启动宿主的那个进程里缺 key 环境变量。 | 导出 `DEEPSEEK_API_KEY`（默认路由）或你那条路由声明的变量，然后重启 `dsh`。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile 的路由在环境里没有凭据。 | 设置该路由对应的环境变量并重启。错误行里写了路由名，以它为准，不要照本文。 |
 | `[error] the subagent service is unavailable` | profile 没有 `subagents` 服务，插件没有东西可 spawn。 | 用基于 base bundle 的 profile（原版镜像的 `web` 或 `headless`），或者给该 profile 加上 subagent 插件。 |
@@ -1238,10 +1271,12 @@ SHA-256）。`--format html` 把同样的内容写成一个自包含
 
 ## 命名
 
-包以 `@xiangyixie/dsh-superagent` 发布——npm 上已经有一个
-`dsh-super-agent`，与无 scope 的名字太接近，所以用 scope 保住
-名字，而不是给项目改名。工具名不变：
-`superagent_*`（`superagent_memory` 在 0.10 中以增量方式加入）。早期的工作名是 `dsh-longhaul`，工具前缀 `longhaul_*`；
+项目原来叫 dsh-superagent，包名 `@xiangyixie/dsh-superagent`——npm 上已经有一个
+`dsh-super-agent`，与无 scope 的名字太接近，当时只能用 scope 保住名字。
+现在对外统一叫 **teamlead**（中文「组长」），包名 `@xiangyixie/teamlead`；
+旧包保留一个版本，之后用 `npm deprecate` 指向新包。DSH 内部的插件 id、
+工具名前缀（`superagent_*`）和状态目录没有改，旧配置和旧状态不用迁移
+（`superagent_memory` 在 0.10 中以增量方式加入）。早期的工作名是 `dsh-longhaul`，工具前缀 `longhaul_*`；
 从未发布过，所以旧名字在任何地方都不存在，
 也没有别名层。如果你找到调用 `longhaul_start` 的旧片段，
 把前缀换掉即可——参数没有变。

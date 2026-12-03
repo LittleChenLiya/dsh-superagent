@@ -1,18 +1,38 @@
 [中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | Español
 
-# dsh-superagent
+# teamlead
 
-Le das un objetivo y lo divide en líneas de trabajo que pueden correr en paralelo y las reparte entre sesiones. El avance de cada línea, lo que añades a mitad de camino y los entregables vuelven a una sola conversación, y al final recibes un resumen. Si reinicias el host, el trabajo continúa. Es un plugin de DeepSeek Harness (`dsh`).
+Le das un objetivo y lo divide en líneas de trabajo que pueden correr en paralelo, las reparte entre varios subagentes y al final las une en un solo informe. Funciona con o sin host, y también como plugin de DeepSeek Harness.
 
 ![Panel de tareas del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+
+## Sin host: un comando
+
+```bash
+npx -y @xiangyixie/teamlead run "Agrupa los comentarios de feedback.csv en tres temas recurrentes y escribe una nota de versión 0.8.0 de una página. Ponlo todo en deliverables/"
+```
+
+Las subtareas se ejecutan con el CLI `claude` o `codex` que ya tengas instalado y con sesión iniciada. El avance queda en `~/.teamlead/state`, así que matar el proceso no pierde la ejecución: `teamlead status <runId> --wait 600` sigue esperando y `teamlead report <runId>` devuelve solo el informe. Ejecuta `teamlead doctor` para ver qué comando se usa.
+
+También vale otro comando: `--agent-command "gemini -p -"`, siempre que lea el prompt de stdin y escriba la respuesta en stdout; la línea completa puede ir en `TEAMLEAD_AGENT_COMMAND`.
+
+Configuración MCP para Claude Code / Cursor:
+
+```json
+{
+  "mcpServers": {
+    "teamlead": { "command": "npx", "args": ["-y", "@xiangyixie/teamlead", "mcp"] }
+  }
+}
+```
 
 ## Instalar
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
-Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`. Reinicia DSH después. Usa la misma ruta de modelo que la sesión, así que no necesita una API key adicional. La versión corta en inglés está en [README.en.md](README.en.md).
+Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/teamlead`. Reinicia DSH después. Usa la misma ruta de modelo que la sesión, así que no necesita una API key adicional. La versión corta en inglés está en [README.en.md](README.en.md).
 
 Debajo queda el manual completo.
 
@@ -39,10 +59,10 @@ Hacerlo a mano se ve así:
 
 ## Puesta en marcha en 30 segundos
 
-1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`. CLI:
+1. **Instalar.** Escritorio: **Plugins** → **Add plugin** → `@xiangyixie/teamlead`. CLI:
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+   dsh plugin --profile web add @xiangyixie/teamlead
    ```
 
    Después, **reinicia DSH**. La ruta por defecto usa `deepseek-official` / `deepseek-flash`; pon la clave en el entorno que inicia el host: `export DEEPSEEK_API_KEY=sk-...` (PowerShell: `$env:DEEPSEEK_API_KEY="sk-..."`).
@@ -83,12 +103,12 @@ Tres pasos. La versión de escritorio y la línea de comandos usan el mismo plug
 
 ### 1. Instalar
 
-Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/dsh-superagent@0.27.11` → instalar.
+Escritorio: en la barra lateral, **Plugins** → **Add plugin** → introduce `@xiangyixie/teamlead` → instalar.
 
 Línea de comandos:
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
 Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
@@ -451,7 +471,7 @@ El plugin puede controlar el navegador y, en Windows, también el escritorio. Am
 
 ```json
 {
-  "@xiangyixie/dsh-superagent": {
+  "@xiangyixie/teamlead": {
     "runtime": {
       "enabled": true,
       "browser": {
@@ -834,7 +854,7 @@ leen los mismos archivos persistentes de ejecución que las herramientas; `docto
 Ejecuta desde la copia instalada en el profile:
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/watch.js"                          # live panel, Ctrl-C to stop
 node "$PKG/bin/report.js" --out report.html       # self-contained HTML page
 ```
@@ -862,7 +882,7 @@ registra el comando en sí y una auditoría sin referencias externas.
 **`doctor`** responde, antes que el host, a «si está instalado, ¿por qué no funciona nada?». Solo lee: no instala, no monta ni modifica el profile. Un bloque por comprobación —los archivos importados frente a la lista blanca `files`, los archivos declarados frente a lo que hay realmente en disco, la copia instalada frente al tarball publicado de la misma versión, el registro de bundles del profile y las trece herramientas registradas—, y cada fallo va seguido del comando que lo arregla.
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/doctor.js" --profile web
 node "$PKG/bin/doctor.js" --profile web --offline   # skip the registry hash check
 ```
@@ -881,7 +901,7 @@ Sin servidor y sin cuentas. El directorio de estado es un montón de archivos, a
 `status`. El único requisito es `git`: el comando en sí no tiene dependencias.
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/sync.js" init git@github.com:me/superagent-state.git   # once per machine
 node "$PKG/bin/sync.js" push                                          # after runs finish
 node "$PKG/bin/sync.js" pull                                          # before starting work
@@ -1207,8 +1227,8 @@ Medido en un host real: con dos workers dormidos en una llamada al modelo que ig
 
 | Lo que ves | Significado | Qué hacer |
 | --- | --- | --- |
-| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/dsh-superagent`; reinstala con `dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.11` y busca líneas `[dsh-superagent]` en el log del host. |
-| `Cannot find module .../lib/control.js` (o `watch.js` / `report.js` / `wizard.js`), o `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` en el log del host | La copia de ese profile está incompleta: un `add` interrumpido deja una extracción a medias. Los puntos de entrada desde 0.14.3 indican directamente qué archivo falta. El paquete publicado no es la causa: cada versión incluye los treinta y cuatro archivos de `lib/`. | Elimina el directorio del plugin bajo `node_modules` del profile (el `@xiangyixie/dsh-superagent` con scope, o el `dsh-superagent` sin scope que deja una instalación antigua por tarball), y reinstala con el mismo comando `add`, incluyendo la versión. No copies archivos a mano. |
+| La herramienta `superagent_*` no existe | La línea del bundle no está montada, o el host se niega a cargar el plugin. | Ejecuta `--dump-config` para revisar el bloque `@xiangyixie/teamlead`; reinstala con `dsh plugin --profile <p> add @xiangyixie/teamlead` y busca líneas `[dsh-superagent]` en el log del host. |
+| `Cannot find module .../lib/control.js` (o `watch.js` / `report.js` / `wizard.js`), o `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` en el log del host | La copia de ese profile está incompleta: un `add` interrumpido deja una extracción a medias. Los puntos de entrada desde 0.14.3 indican directamente qué archivo falta. El paquete publicado no es la causa: cada versión incluye los treinta y cuatro archivos de `lib/`. | Elimina el directorio del plugin bajo `node_modules` del profile (el `@xiangyixie/teamlead` con scope, o el `dsh-superagent` sin scope que deja una instalación antigua por tarball), y reinstala con el mismo comando `add`, incluyendo la versión. No copies archivos a mano. |
 | `[error] the model provider rejected the API key` | Falta la variable de entorno de la key en el proceso que arranca el host. | Exporta `DEEPSEEK_API_KEY` (la ruta por defecto) o la variable que declare tu ruta, y reinicia `dsh`. |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | La ruta del profile no tiene credenciales en el entorno. | Define la variable de entorno correspondiente a esa ruta y reinicia. La línea de error indica el nombre de la ruta; guíate por ella, no por este documento. |
 | `[error] the subagent service is unavailable` | El profile no tiene el servicio `subagents`, y el plugin no tiene nada que lanzar. | Usa un profile basado en el base bundle (el `web` o `headless` de la imagen original), o añade el plugin de subagentes a ese profile. |
@@ -1253,7 +1273,7 @@ con un siguiente paso, y `detail:` con el mensaje del host sin modificar, sin oc
 
 ## Nombres
 
-El paquete se publica como `@xiangyixie/dsh-superagent`: en npm ya existe un
+El paquete se publica como `@xiangyixie/teamlead`: en npm ya existe un
 `dsh-super-agent`, demasiado parecido al nombre sin scope, así que se usa un scope para conservar
 el nombre en lugar de renombrar el proyecto. Los nombres de herramienta no cambian:
 `superagent_*` (`superagent_memory` se añadió de forma incremental en 0.10). El nombre de trabajo temprano era `dsh-longhaul`, con el prefijo de herramienta `longhaul_*`;

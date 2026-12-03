@@ -1,18 +1,65 @@
 [中文](README.md) | [English](README.en.md) | 日本語 | [한국어](README.ko.md) | [Español](README.es.md)
 
-# dsh-superagent
+# teamlead
 
-目標を1つ渡すと、並行できるタスクラインに分解してセッションに割り当てます。各ラインの進捗、途中で足した要望、成果物はひとつの会話に戻り、終わるとサマリーが1つ出ます。ホストを再起動しても続きから走ります。DeepSeek Harness（`dsh`）のプラグインです。
+目標をひとつ渡すと、並行できるタスクラインに分解し、いくつかの子エージェントに実行させ、最後にレポートを1つにまとめます。
 
-![デスクトップ版のタスクパネル](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+ホストなしでも使えます：単体 CLI、Claude Code / Cursor 向けの MCP サーバー、DeepSeek Harness プラグイン。どれも同じエンジンです。
 
-## インストール
+[![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+
+![空の画面のサンプルを押すと3本が並行し、最後にまとめが出る](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+
+## コマンド1つ
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+npx -y @xiangyixie/teamlead run "feedback.csv のフィードバックを3つの頻出テーマに分類し、0.8.0 のリリースノートを1ページ書く。どちらも deliverables/ に置く"
 ```
 
-デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`。インストール後に DSH を再起動します。セッションと同じモデルルートで動くため、追加の API key は要りません。短い英語説明は [README.en.md](README.en.md) にあります。
+やることは決まっています。
+
+1. 作業ディレクトリを読み、並行できるサブタスクに分ける。
+2. すでにインストールしてログイン済みの agent コマンドで実行する（既定は `claude`、`--backend codex` も可）。
+3. 各ラインの進捗を見る。失敗したラインは理由を残し、成功したふりはしない。
+4. 1つのレポートにまとめて出力する。
+
+進捗とレポートは `~/.teamlead/state` に残るので、プロセスを止めても消えません。
+
+```bash
+teamlead status <runId> --wait 600   # 終わるかタイムアウトまで待つ
+teamlead report <runId>              # まとめたレポートだけを出す
+teamlead cancel <runId>              # 走っているラインを止める
+teamlead list                        # 最近の実行
+teamlead doctor                      # 使うコマンドと状態の保存先を確認
+```
+
+まず `teamlead doctor` を実行してください。`claude` / `codex` が見つかるか分かります。子エージェントはそのコマンド自身のログイン状態を使い、teamlead は key を保存しません。
+
+別のコマンドも使えます：`--agent-command "gemini -p -"`。stdin から prompt を読み、stdout に答えを書くものであれば何でも構いません。コマンド全体は `TEAMLEAD_AGENT_COMMAND` にも置けます。
+
+## Claude Code / Cursor から使う（MCP）
+
+MCP の設定に1ブロック足すと、自分の会話からそのまま仕事を渡せます。
+
+```json
+{
+  "mcpServers": {
+    "teamlead": { "command": "npx", "args": ["-y", "@xiangyixie/teamlead", "mcp"] }
+  }
+}
+```
+
+公開するツールは5つ：`teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。`waitSeconds` で結果を待つことも、`runId` だけ受け取って後で確認することもできます。
+
+## DeepSeek Harness で使う
+
+プラグインとして入れると、サイドバーに「スーパーエージェント」の入口が増えます。各タスクラインの進捗、途中で足した要望、承認カード、成果物がひとつの会話に残り、ホストを再起動しても続きから走ります。
+
+```bash
+dsh plugin --profile web add @xiangyixie/teamlead
+```
+
+インストール後に DSH を再起動します。セッションと同じモデルルートで動くため、追加の API key は要りません。
 
 以下は完全なマニュアルです。
 
@@ -39,10 +86,10 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ## 30秒で始める
 
-1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11`。CLI：
+1. **インストール。** デスクトップ：**プラグイン** → **Add plugin** → `@xiangyixie/teamlead`。CLI：
 
    ```bash
-   dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+   dsh plugin --profile web add @xiangyixie/teamlead
    ```
 
    完了後に **DSH を再起動**。既定ルートは `deepseek-official` / `deepseek-flash`。ホストを起動する環境に key を入れる：`export DEEPSEEK_API_KEY=sk-...`（PowerShell：`$env:DEEPSEEK_API_KEY="sk-..."`）。
@@ -83,12 +130,12 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ### 1. インストール
 
-デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/dsh-superagent@0.27.11` を入力 → インストール。
+デスクトップ版：サイドバーの **プラグイン** → **Add plugin** → `@xiangyixie/teamlead` を入力 → インストール。
 
 コマンドライン：
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.11
+dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
 インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
@@ -437,7 +484,7 @@ cost: ¥0.0952 + $0.0248 (estimate; all models priced)
 
 ```json
 {
-  "@xiangyixie/dsh-superagent": {
+  "@xiangyixie/teamlead": {
     "runtime": {
       "enabled": true,
       "browser": {
@@ -702,7 +749,7 @@ _40回の実際のホスト run からレンダリングされたレポートの
 profile にインストールされたコピーから実行します：
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/watch.js"                          # live panel, Ctrl-C to stop
 node "$PKG/bin/report.js" --out report.html       # self-contained HTML page
 ```
@@ -718,7 +765,7 @@ profile のリンカが bin リンクを作成した場合（npm は作成しま
 **`doctor`** はホストより前に「インストールはされたのに、なぜ何も動かないのか？」に答えます。読み取り専用で、インストールもマウントも profile の変更も行いません。チェックごとに1ブロックです——インポートされたファイル対 `files` ホワイトリスト、宣言されたファイル対ディスクの実状、インストールされたコピー対同バージョンの公開 tarball、profile の bundle 登録、そして登録された13のツール——各失敗の後にはそれを修正できるコマンドが続きます。
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/doctor.js" --profile web
 node "$PKG/bin/doctor.js" --profile web --offline   # skip the registry hash check
 ```
@@ -734,7 +781,7 @@ node "$PKG/bin/doctor.js" --profile web --offline   # skip the registry hash che
 サーバーもアカウントもありません。状態ディレクトリは単なるファイルの集まりなので、1つの git remote がそれを運べます。`dsh-superagent-sync` はそのディレクトリをリポジトリに変え、マシンローカルのファイルを除外し、`pull`、`push`、`status` を提供します。唯一の要件は `git` です。このコマンド自体に依存はありません。
 
 ```bash
-PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/dsh-superagent"
+PKG="${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/@xiangyixie/teamlead"
 node "$PKG/bin/sync.js" init git@github.com:me/superagent-state.git   # once per machine
 node "$PKG/bin/sync.js" push                                          # after runs finish
 node "$PKG/bin/sync.js" pull                                          # before starting work
@@ -974,8 +1021,8 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 | 表示されるもの | 意味 | 対処 |
 | --- | --- | --- |
-| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/dsh-superagent` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/dsh-superagent@0.27.11` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
-| `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/dsh-superagent`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
+| `superagent_*` ツールが存在しない | bundle 行がマウントされていない、またはホストがプラグインの読み込みを拒否した。 | `--dump-config` を実行して `@xiangyixie/teamlead` ブロックを確認し、`dsh plugin --profile <p> add @xiangyixie/teamlead` で再インストールし、ホストログで `[dsh-superagent]` 行を探す。 |
+| `Cannot find module .../lib/control.js`（または `watch.js` / `report.js` / `wizard.js`）、またはホストログの `[dsh-superagent] dsh-superagent failed to load because a file it imports is missing: ...` | その profile のコピーが不完全です。中断された `add` が壊れた展開結果を残します。0.14.3 以降のエントリは欠けているファイルを直接名指しします。公開パッケージが原因ではありません。各バージョンは34個すべての `lib/` ファイルを伴います。 | profile の `node_modules` 下のそのプラグインディレクトリ（スコープ付きの `@xiangyixie/teamlead`、または古い tarball インストールが残したスコープなしの `dsh-superagent`）を削除し、同じ `add` コマンドでバージョン番号を付けて再インストールする。手作業でファイルをコピーしない。 |
 | `[error] the model provider rejected the API key` | ホストを起動したプロセスに key 環境変数がない。 | `DEEPSEEK_API_KEY`（デフォルトルート）またはあなたのルートが宣言する変数を export して `dsh` を再起動する。 |
 | `MISSING_CREDENTIAL ... no API key for provider route "..."` | profile のルートに環境内の資格情報がない。 | そのルートに対応する環境変数を設定して再起動する。エラー行にルート名が書かれているので、それに従い、本文に従わない。 |
 | `[error] the subagent service is unavailable` | profile に `subagents` サービスがなく、プラグインが spawn するものがない。 | base bundle ベースの profile（原版イメージの `web` または `headless`）を使うか、その profile に subagent プラグインを追加する。 |
@@ -1009,7 +1056,7 @@ owner が時間内に応答しない場合、返信は `cancelled` ではなく 
 
 ## 命名
 
-パッケージは `@xiangyixie/dsh-superagent` として公開されています。npm にはすでに `dsh-super-agent` があり、スコープなしの名前と近すぎるため、プロジェクト名を変えるのではなくスコープで名前を確保しています。ツール名は変わりません：`superagent_*`（`superagent_memory` は 0.10 で増分的に追加されました）。初期の作業名は `dsh-longhaul`、ツールプレフィックスは `longhaul_*` でした。一度も公開されていないため、古い名前はどこにも存在せず、エイリアス層もありません。`longhaul_start` を呼ぶ古いスニペットを見つけたら、プレフィックスを置き換えるだけで十分です。パラメータは変わっていません。
+パッケージは `@xiangyixie/teamlead` として公開されています。npm にはすでに `dsh-super-agent` があり、スコープなしの名前と近すぎるため、プロジェクト名を変えるのではなくスコープで名前を確保しています。ツール名は変わりません：`superagent_*`（`superagent_memory` は 0.10 で増分的に追加されました）。初期の作業名は `dsh-longhaul`、ツールプレフィックスは `longhaul_*` でした。一度も公開されていないため、古い名前はどこにも存在せず、エイリアス層もありません。`longhaul_start` を呼ぶ古いスニペットを見つけたら、プレフィックスを置き換えるだけで十分です。パラメータは変わっていません。
 
 ## 開発
 

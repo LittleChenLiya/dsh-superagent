@@ -1,44 +1,81 @@
 [中文](README.md) | English | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-# dsh-superagent
+# teamlead
 
-[![npm](https://img.shields.io/npm/v/@xiangyixie/dsh-superagent.svg)](https://www.npmjs.com/package/@xiangyixie/dsh-superagent) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+One goal in, several parallel task lines out, one merged report at the end.
 
-One goal in. It splits the work into task lines that can run in parallel, hands them to sessions, and keeps every line's progress, your mid-run corrections, and the artifacts in one conversation. You get one summary at the end. A restart does not lose the run.
+It runs with or without a host: a standalone CLI, an MCP server for Claude Code / Cursor, or a DeepSeek Harness plugin. All three share the same engine.
 
-It is a plugin for DeepSeek Harness (`dsh`). After install, the sidebar has a **Superagent** entry.
-
-![Desktop task panel: two lines done, one waiting on your decision](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+[![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 ![One example action on the empty state, three parallel lines, one merged note](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
 
-## Install
+## One command
 
 ```bash
-dsh plugin --profile web add @xiangyixie/dsh-superagent@0.27.10
+npx -y @xiangyixie/teamlead run "Group the feedback in feedback.csv into three recurring themes, then write a one-page 0.8.0 release note. Put both in deliverables/"
 ```
 
-Desktop: **Plugins** → **Add plugin** → paste `@xiangyixie/dsh-superagent@0.27.10`. Restart DSH afterwards.
+What happens, in order:
 
-It runs on the model route of the session it is opened from, so **no extra API key**. You only configure `childProvider` / `childModel` when you want subtasks on a different model.
+1. It reads the working directory and splits the goal into subtasks that can run at the same time.
+2. It runs them with an agent CLI you already installed and logged in (default `claude`, or `--backend codex`).
+3. It watches each line; a failure keeps its reason instead of claiming success.
+4. It merges everything into one report and prints it.
 
-## Use it
+Progress and reports live under `~/.teamlead/state`, so killing the process does not lose the run:
 
-1. Click **Superagent** in the sidebar. CLI host: open the local console address it prints. If you would rather not invent a goal, press **跑个示例看看**: it runs one read-only goal on the repository you opened, in three parallel lines, and ends in one getting-started note. No files are changed.
-2. Say one sentence:
+```bash
+teamlead status <runId> --wait 600   # keep waiting until it ends or times out
+teamlead report <runId>              # print the merged report only
+teamlead cancel <runId>              # stop the lines that are still running
+teamlead list                        # recent runs
+teamlead doctor                      # which command is used, where state lives
+```
 
-   > Wrap up this week: group the feedback in feedback.csv into three recurring themes, then write a one-page 0.8.0 release note. Put both in deliverables/.
+Run `teamlead doctor` first: it tells you whether `claude` / `codex` are on PATH. Child agents use those CLIs' own login state; teamlead never stores a key.
 
-3. It decides what can run in parallel and starts several lines at once. To change one line, say so in the same conversation; you do not re-explain the context.
-4. Actions that cross the workspace boundary or need elevated permissions stop once and ask. Everything else finishes into one summary with artifacts you can open.
+Any other command works too: `--agent-command "gemini -p -"`, as long as it reads the prompt from stdin and writes the answer to stdout; the whole line can also live in `TEAMLEAD_AGENT_COMMAND`.
 
-![Task lines: one running, one done, each with its steps and artifacts in the same conversation](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+## Plug into Claude Code / Cursor (MCP)
 
-![Writing outside the workspace stops on one card that names the source, path, and reason](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+Add one block to your MCP config and dispatch work from your own conversation:
 
-## Compared with juggling tabs
+```json
+{
+  "mcpServers": {
+    "teamlead": { "command": "npx", "args": ["-y", "@xiangyixie/teamlead", "mcp"] }
+  }
+}
+```
 
-|  | Several sessions by hand | dsh-superagent |
+Five tools are exposed: `teamlead_run`, `teamlead_status`, `teamlead_list`, `teamlead_report`, `teamlead_cancel`. A model can pass `waitSeconds` to wait for a result, or take the `runId` and check back later.
+
+## Use it inside DeepSeek Harness
+
+Installed as a plugin, the sidebar gains a **Superagent** entry: every task line's progress, your mid-run corrections, approval cards and artifacts stay in one conversation, and a host restart resumes the run.
+
+```bash
+dsh plugin --profile web add @xiangyixie/teamlead
+```
+
+Restart DSH afterwards. The plugin runs on the session's model route, so no extra API key.
+
+### Task lines: several jobs at once
+
+![Task lines in the console conversation](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+
+### All done: summary and artifacts
+
+![Summary and artifacts once everything finished](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+
+### A card appears only when you need to decide
+
+![An approval card waiting for a decision](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+
+## Compared with juggling sessions
+
+|  | Several sessions by hand | teamlead |
 | --- | --- | --- |
 | Dispatch | Write each prompt, re-explain the project | One goal, split by dependency |
 | Progress | Switch windows, remember who is where | Every line reports into one place |
@@ -50,7 +87,7 @@ It runs on the model route of the session it is opened from, so **no extra API k
 
 - Simple goals are executed directly; complex ones become parallel subtasks, four at a time by default.
 - Reads the repository ontology (modules, entry points, dependencies, conventions) before dispatching, so it knows where the work goes. No paid model calls, no source changes.
-- Progress, your added requirements, and artifacts stay in one conversation.
+- Progress, your added requirements, and artifacts stay in one conversation; standalone, the same records land in the state directory where you can read them later.
 - Each run records decisions, dead ends, and next steps; the relevant ones come back before the next plan. Notes are searchable, editable, deletable, timestamped and sourced.
 - A user profile is on by default: facts, preferences, and decisions with their reasons, stored separately and reused across projects.
 - Browser and Windows desktop control run in the background without stealing focus. Dangerous actions still need your approval.
@@ -61,9 +98,13 @@ It runs on the model route of the session it is opened from, so **no extra API k
 ## Boundaries
 
 - A job one model call can answer is a net loss here.
-- Subtasks are delegated one level deep and share the DSH credentials; the plugin never stores a key.
+- Subtasks are delegated one level deep. Standalone runs use the installed CLI's own login; teamlead stores no credentials.
 - The local console listens on `127.0.0.1` only, mints a new token on every start, requires `Authorization: Bearer`, and rejects any Host header that is not loopback.
 - Desktop control works in the background; an elevated action that bypasses confirmation needs your click on the card.
+
+## Upgrading from the old name
+
+This project was called `dsh-superagent`, published as `@xiangyixie/dsh-superagent`. It is now teamlead, published as `@xiangyixie/teamlead`. Existing installs keep working; to upgrade, `remove` first and then `add`. The plugin id inside DSH, the tool names (`superagent_*`) and the state directory are unchanged, so old sessions and old state need no migration.
 
 ## Docs
 

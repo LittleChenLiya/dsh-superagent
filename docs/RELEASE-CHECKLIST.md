@@ -10,6 +10,32 @@ an offline test.
 
 ---
 
+## Rename release — steps that need registry or account access
+
+The repository already says teamlead (`package.json` name is
+`@xiangyixie/teamlead`), but npm and GitHub still carry the old names. A commit
+cannot change either; these steps must be run by the publisher:
+
+1. `[ ]` Bump `version` and `npm publish` the renamed package in the same
+   commit. Everything else in this checklist assumes the new name.
+2. `[ ]` `npm deprecate @xiangyixie/dsh-superagent "renamed: install @xiangyixie/teamlead"`
+   so the old package page says where to go. Deprecated packages stay
+   installable, which is what keeps existing profiles working.
+3. `[ ]` `npm view @xiangyixie/teamlead version` and install it once from a
+   clean profile before announcing anything.
+4. `[ ]` Rename the GitHub repository to `teamlead`. GitHub redirects the web
+   URLs, but `raw.githubusercontent.com` links used by the README screenshots
+   do not redirect, so update every `docs/images/*` URL in the READMEs in the
+   same change.
+5. `[ ]` Point `plugin-index.json` at the new package name plus its first
+   published version; the DSH discover page installs straight from that file.
+6. `[ ]` On a machine with `claude` or `codex` installed, run
+   `npx -y @xiangyixie/teamlead doctor`, then one short `run`, and paste the
+   real terminal output into the README first screen (the text transcript is
+   the stand-in until a recording exists).
+
+---
+
 ## P0 — blocks external use
 
 ### 1. Cross-process cancel only edits the state file `[x]`
