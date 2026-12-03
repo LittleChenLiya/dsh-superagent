@@ -1,0 +1,41 @@
+name: 报一个问题
+description: 装不上、跑不起来、结果不对
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 插件版本
+      description: 侧边栏「插件」里看到的版本号，或 `dsh plugin list` 的输出
+      placeholder: 0.27.9
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: DSH 版本、Node 版本、操作系统
+      placeholder: DSH 0.2.2 · Node 24.9 · Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你做了什么，看到什么。截图和日志直接贴进来。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你预期是什么
+    validations:
+      required: false
+  - type: textarea
+    id: doctor
+    attributes:
+      label: doctor 输出
+      description: 跑 `dsh-superagent-doctor --profile <你的 profile>`，把结果贴进来。凭据不要贴。
+      render: text
+    validations:
+      required: false

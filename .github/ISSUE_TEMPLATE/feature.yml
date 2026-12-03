@@ -1,0 +1,24 @@
+name: 提一个需求
+description: 想让它多做什么，或者少做什么
+labels: [enhancement]
+body:
+  - type: textarea
+    id: scene
+    attributes:
+      label: 你的场景
+      description: 你手上是什么活，现在怎么处理，卡在哪里。
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你希望它怎么做
+      description: 一句话说明就行，不用写实现方案。
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 你现在的替代办法
+    validations:
+      required: false

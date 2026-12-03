@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安装、配置和常见报错
+    url: https://github.com/LittleChenLiya/dsh-superagent/blob/main/README.zh.md#故障排查
+    about: 完整中文手册里有安装、配置项和故障排查
+  - name: 更新记录
+    url: https://github.com/LittleChenLiya/dsh-superagent/releases
+    about: 每个版本改了什么
