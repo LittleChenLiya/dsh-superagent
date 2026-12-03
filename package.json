@@ -128,6 +128,8 @@
     "lib/plan-preview.js",
     "lib/route-policy.js",
     "lib/repo-wiki.js",
+    "lib/ontology.js",
+    "lib/ontology/schema.json",
     "lib/runtime-view.js",
     "lib/share.js",
     "lib/skill-import.js",

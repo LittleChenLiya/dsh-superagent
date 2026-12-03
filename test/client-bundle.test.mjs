@@ -767,7 +767,8 @@ test('user messages are right-aligned bubbles that fit their content', async () 
   const source = await readFile(clientPath, 'utf8')
   assert.match(source, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
   assert.match(source, /\.dsa-main \.dsa-user\{[^}]*width:fit-content[^}]*max-width:78%/u)
-  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\):not\(\.dsa-send-failure\)\{[^}]*padding:10px 14px[^}]*border-radius:16px 16px 6px 16px[^}]*background:var\(--dsw-alias-interactive-bg-hover-solid,var\(--dsw-alias-interactive-bg-hover,var\(--dsa-chat-surface\)\)\)[^}]*text-align:left/u)
+  assert.match(source, /\.dsa-main \.dsa-user > :not\(\.dsa-read-receipt\):not\(\.dsa-send-failure\)\{[^}]*padding:10px 16px[^}]*border-radius:var\(--dsw-radius-xl\)[^}]*background:var\(--dsw-static-deepseek-500[^}]*color:var\(--dsw-static-neutral-bluish-00/u,
+    'user bubbles use the Host bubble radius and the brand blue with white text')
 })
 
 test('consecutive identical assistant messages collapse but different replies remain', async () => {
@@ -975,8 +976,8 @@ test('main chat keeps the Host conversation geometry and native composer contrac
   assert.match(css, /\.dsa-main \.dsa-composer\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-send-recovery\{[^}]*width:min\(100%,var\(--dsh-composer-card-max-width,902px\)\)[^}]*margin:0 auto/u)
   assert.match(css, /\.dsa-main \.dsa-msg\[data-message-role=user\]\{[^}]*display:flex[^}]*justify-content:flex-end/u)
-  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*width:fit-content[^}]*padding:12px 16px[^}]*border-radius:16px 16px 16px 6px[^}]*background:var\(--dsa-chat-card\)/u,
-    'assistant replies are wrapped in a bubble like user messages')
+  assert.match(css, /\.dsa-main \.dsa-assistant-bubble\{[^}]*width:fit-content[^}]*padding:10px 16px[^}]*border-radius:var\(--dsw-radius-xl\)[^}]*background:var\(--dsa-chat-card\)/u,
+    'assistant replies share the one Host bubble shape')
   assert.doesNotMatch(css, /\.dsa-artifact-message-head\{[^}]*border-bottom:(?!0)[^}]*\}/u)
   assert.match(css, /\.dsa-artifact-message-body\{[^}]*padding:0/u)
   assert.match(css, /\.dsa-main \.dsa-composer \.dsa-add\{[^}]*width:28px;height:28px[^}]*background:var\(--dsw-specific-selector\)/u)

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "description": "Property graph shared by the repository ontology, runs and their evidence.",
+  "entities": {
+    "Module": {
+      "description": "A source directory, or the repository root.",
+      "required": ["slug", "title"]
+    },
+    "File": {
+      "description": "A file with a repository-relative path.",
+      "required": ["path"]
+    },
+    "Task": {
+      "description": "One superagent run, keyed by its run id.",
+      "required": ["status"]
+    },
+    "Artifact": {
+      "description": "A delivered file, such as the run report.",
+      "required": ["path"]
+    },
+    "Evidence": {
+      "description": "What proves a task or artifact: a run outcome, a command or a source citation.",
+      "required": ["kind"]
+    },
+    "Preference": {
+      "description": "A user decision scoped to a project; only one value per key may be active.",
+      "required": ["scope", "key", "value"]
+    }
+  },
+  "relations": {
+    "depends_on": {
+      "description": "Code dependency; must stay acyclic for modules.",
+      "from": ["Module", "File"],
+      "to": ["Module", "File"]
+    },
+    "contains": {
+      "description": "Structural ownership from a module to its submodule or file.",
+      "from": ["Module"],
+      "to": ["Module", "File"]
+    },
+    "touches": {
+      "description": "A task changed this file.",
+      "from": ["Task"],
+      "to": ["File"]
+    },
+    "produces": {
+      "description": "A task delivered this artifact.",
+      "from": ["Task"],
+      "to": ["Artifact"]
+    },
+    "evidences": {
+      "description": "This evidence supports the target task or artifact.",
+      "from": ["Evidence"],
+      "to": ["Task", "Artifact"]
+    },
+    "decided_by": {
+      "description": "A task or preference whose value was decided by a preference.",
+      "from": ["Task", "Preference"],
+      "to": ["Preference"]
+    },
+    "supersedes": {
+      "description": "A newer preference replaces an older one with the same scope and key.",
+      "from": ["Preference"],
+      "to": ["Preference"]
+    }
+  },
+  "constraints": [
+    {
+      "id": "completed-task-evidence",
+      "description": "A completed Task needs at least one Evidence pointing at it."
+    },
+    {
+      "id": "artifact-owner",
+      "description": "Every Artifact needs a Task that produces it."
+    },
+    {
+      "id": "module-dependency-acyclic",
+      "description": "Module depends_on edges must not form a cycle."
+    },
+    {
+      "id": "preference-supersession",
+      "description": "Two active Preferences with the same scope and key must not disagree; the newer one has to supersede the older."
+    }
+  ]
+}
