@@ -2,6 +2,8 @@
 
 # dsh-superagent
 
+[![npm](https://img.shields.io/npm/v/@xiangyixie/dsh-superagent.svg)](https://www.npmjs.com/package/@xiangyixie/dsh-superagent) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+
 One goal in. It splits the work into task lines that can run in parallel, hands them to sessions, and keeps every line's progress, your mid-run corrections, and the artifacts in one conversation. You get one summary at the end. A restart does not lose the run.
 
 It is a plugin for DeepSeek Harness (`dsh`). After install, the sidebar has a **Superagent** entry.

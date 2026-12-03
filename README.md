@@ -2,6 +2,8 @@
 
 # dsh-superagent
 
+[![npm](https://img.shields.io/npm/v/@xiangyixie/dsh-superagent.svg)](https://www.npmjs.com/package/@xiangyixie/dsh-superagent) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+
 你说一句目标，它拆成几条能并行的任务线，派给会话去跑；进度、你中途补的要求和产物回到同一条对话；跑完给一份汇总。宿主重启后接着跑。
 
 用在 DeepSeek Harness（`dsh`）上，装完侧边栏多一个「超级智能体」。
