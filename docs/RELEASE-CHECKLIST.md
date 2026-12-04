@@ -16,8 +16,9 @@ The package is `@xiangyixie/teamlead`, the repository is
 `LittleChenLiya/teamlead`, and the old package is deprecated.
 
 1. `[x]` Published `@xiangyixie/teamlead@0.27.11`, then `0.27.12` with
-   `teamlead resume` (122 files, 2.3 MB). The registry answers `202` and makes
-   a new version readable about five minutes later.
+   `teamlead resume` and `0.27.13` with `--agent-env` (122 files, 2.3 MB). The
+   registry answers `202` and makes a new version readable about five minutes
+   later.
 2. `[x]` Deprecated every old version:
    `npm deprecate @xiangyixie/dsh-superagent@<=0.27.11 "renamed: install @xiangyixie/teamlead"`.
 3. `[x]` `npx -y @xiangyixie/teamlead@0.27.11 doctor` installs from the
@@ -27,7 +28,8 @@ The package is `@xiangyixie/teamlead`, the repository is
    do not redirect, so every `docs/images/*` URL, `repository`/`homepage`/`bugs`
    field and docs link now points at `LittleChenLiya/teamlead`.
 5. `[x]` `plugin-index.json` names `@xiangyixie/teamlead` with its published
-   `0.27.12` (commit `0d77c1f`) and `0.27.11` (commit `f2fc1c7`) entries.
+   `0.27.13` (commit `3b8fdd9`), `0.27.12` (commit `0d77c1f`) and `0.27.11`
+   (commit `f2fc1c7`) entries.
 6. `[x]` Ran it for real: `codex` was pointed at a plain OpenAI-compatible
    relay through an isolated `CODEX_HOME`, because both CLIs on this machine
    route through host-only gateways and hang headless. One run wrote
