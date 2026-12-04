@@ -106,6 +106,8 @@ dsh plugin --profile web add @xiangyixie/teamlead
 
 这个项目原来叫 `dsh-superagent`，包名是 `@xiangyixie/dsh-superagent`。现在对外统一叫 teamlead，安装名是 `@xiangyixie/teamlead`；已装好的旧包继续可用，升级时先 `remove` 再 `add`。DSH 里的插件 id、工具名（`superagent_*`）和状态目录都没变，旧会话和旧状态不用迁移。
 
+新包还在 npm 发布流程里：在 `npm view @xiangyixie/teamlead version` 能查到版本之前，DSH 里继续用旧包名 `@xiangyixie/dsh-superagent@0.27.11` 安装。
+
 ## 文档
 
 如果它替你把多个会话之间的调度省下来了，点个 Star 让这件事继续做下去：[Star](https://github.com/LittleChenLiya/teamlead)

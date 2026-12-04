@@ -16,8 +16,10 @@ The repository already says teamlead (`package.json` name is
 `@xiangyixie/teamlead`), but npm and GitHub still carry the old names. A commit
 cannot change either; these steps must be run by the publisher:
 
-1. `[ ]` Bump `version` and `npm publish` the renamed package in the same
-   commit. Everything else in this checklist assumes the new name.
+1. `[ ]` Log in first (`npm whoami` must answer), bump `version` and
+   `npm publish` the renamed package in the same commit. Everything else in
+   this checklist assumes the new name. `npm publish --dry-run` already
+   produces a valid 122-file tarball.
 2. `[ ]` `npm deprecate @xiangyixie/dsh-superagent "renamed: install @xiangyixie/teamlead"`
    so the old package page says where to go. Deprecated packages stay
    installable, which is what keeps existing profiles working.
