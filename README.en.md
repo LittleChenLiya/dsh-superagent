@@ -10,6 +10,18 @@ It runs with or without a host: a standalone CLI, an MCP server for Claude Code 
 
 ![One real run in DeepSeek Harness: one goal handed to the superagent, which runs it and returns the summary and artifacts in a session](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
+## What it takes off your plate
+
+|  | Several sessions by hand | teamlead |
+| --- | --- | --- |
+| Dispatch | Write each prompt, re-explain the project | One goal, split by dependency |
+| Progress | Switch windows, remember who is where | Every line reports into one place |
+| Interruption | Closing a window or restarting the host loses the thread | State is on disk, the run resumes |
+| Blast radius | You notice after the fact | It stops before acting, naming source, path, reason |
+| Delivery | Copy, stitch, write the summary yourself | Artifacts are checked against the run's working directory, then summarized |
+
+If these five rows are what your day looks like, a star helps.
+
 ## One command
 
 ```bash
@@ -169,16 +181,6 @@ Restart DSH afterwards. The plugin runs on the session's model route, so no extr
 ### A card appears only when you need to decide
 
 ![An approval card waiting for a decision](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
-
-## Compared with juggling sessions
-
-|  | Several sessions by hand | teamlead |
-| --- | --- | --- |
-| Dispatch | Write each prompt, re-explain the project | One goal, split by dependency |
-| Progress | Switch windows, remember who is where | Every line reports into one place |
-| Interruption | Closing a window or restarting the host loses the thread | State is on disk, the run resumes |
-| Blast radius | You notice after the fact | It stops before acting, naming source, path, reason |
-| Delivery | Copy, stitch, write the summary yourself | Artifacts are checked against the run's working directory, then summarized |
 
 ## What it does today
 
