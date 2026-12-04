@@ -8,7 +8,7 @@ It runs with or without a host: a standalone CLI, an MCP server for Claude Code 
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![One real run inside DeepSeek Harness: one goal, several task lines in parallel, one merged summary at the end](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
+![One real run in DeepSeek Harness: one goal handed to the superagent, which runs it and returns the summary and artifacts in a session](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## One command
 
