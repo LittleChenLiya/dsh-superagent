@@ -19,7 +19,7 @@ npx -y @xiangyixie/teamlead run "把 feedback.csv 的反馈归成三类高频问
 它按这个顺序做事：
 
 1. 读一遍工作目录，把目标拆成能并行的子任务。
-2. 用你机器上已经装好、已经登录的 agent 命令跑子任务（默认 `claude`，也可以 `--backend codex`）。
+2. 用你机器上已经装好、已经登录的 agent 命令跑子任务（默认 `claude`，也可以 `--backend codex` 或 `--backend opencode`）。
 3. 盯每条线的进度；失败的留下原因，不假装成功。
 4. 合并成一份报告，直接打印出来。
 
@@ -34,23 +34,34 @@ teamlead list                        # 最近的运行
 teamlead doctor                      # 用的是哪个命令、状态存在哪
 ```
 
-先跑一次 `teamlead doctor`，它会告诉你 `claude` / `codex` 找不找得到。子 agent 用的是这两个命令自己的登录状态，teamlead 不存 key。
+先跑一次 `teamlead doctor`，它会告诉你 `claude` / `codex` / `opencode` 找不找得到，找不到时用的是不是桌面版自带的那个。子 agent 用的是这些命令自己的登录状态，teamlead 不存 key。
+
+### OpenCode：装了桌面版就能用
+
+`opencode` 桌面版安装包里带了一份 CLI，Windows 上 teamlead 会自动找到它，不用另外装、也不用加进 PATH：
+
+```bash
+teamlead run "把 feedback.csv 归成三类问题，写进 deliverables/" --backend opencode
+```
+
+它用的是 `opencode run --auto --format json`：`--auto` 让子 agent 不用等你点同意就能改文件，`--format json` 让 token 和花费能记下来。桌面版里登录过的账号直接生效。
+
+如果 `opencode` 已经在 PATH 上（比如 `npm i -g opencode-ai`），用的就是 PATH 上那个。
 
 ### 换别的 agent 命令
 
-`claude` 和 `codex` 是内置的两家。别的命令用 `--agent-command` 接，整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。规则只有一条：命令从 stdin 读到 prompt，把答案写到 stdout。
+`claude`、`codex`、`opencode` 是内置的三家。别的命令用 `--agent-command` 接，整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。规则只有一条：命令从 stdin 读到 prompt，把答案写到 stdout。
 
 ```bash
-teamlead run "把 README 翻译成英文" --agent-command "opencode run"
+teamlead run "把 README 翻译成英文" --agent-command "my-agent"
 ```
 
-下面几行按各家官方文档写。除 `claude` / `codex` 外，我这台机器上都没装，第一次用请先拿一句话的小目标试：
+下面两行按官方文档写。我这台机器上没有这两个命令，第一次用请先拿一句话的小目标试：
 
 | 命令 | 写法 | 说明 |
 | --- | --- | --- |
 | Gemini CLI | `--agent-command "gemini"` | 把内容管道给它就是非交互模式，答案直接打印。要它真去改文件得加 `--yolo`（全自动批准），不加只给建议 |
 | Qwen Code | `--agent-command "qwen"` | 和 Gemini CLI 同源，管道输入同样按非交互处理；`-p "..."` 也能用，但 prompt 得写在参数里 |
-| OpenCode | `--agent-command "opencode run"` | 官方只写了 `opencode run [message..]`；不给 message 时是否读 stdin 没有写死，跑不通就换个命令 |
 
 有的命令不读 stdin，只认一个放 prompt 的文件（例如 `aider`）：把命令里的那段换成 `{prompt_file}`，teamlead 会先把 prompt 写进临时文件，再把路径填进去，跑完删掉。
 
@@ -58,7 +69,9 @@ teamlead run "把 README 翻译成英文" --agent-command "opencode run"
 teamlead run "把 note.md 改成分步清单" --agent-command "aider --message-file {prompt_file} --yes-always"
 ```
 
-这些命令的输出一律按纯文本读；只有 claude 那种 JSON 能读出用量，其余几家的 token 数记不到。没列到的命令（Cursor CLI、Crush 等）只要满足上面那一条也能接；我没装过的不替它们编参数。
+这些命令的输出一律按纯文本读；能读出用量的只有 claude 的 JSON 和 opencode 的事件流，其余几家的 token 数记不到。没列到的命令（Cursor CLI、Crush 等）只要满足上面那一条也能接；我没装过的不替它们编参数。
+
+`Qoder`、`Trae`、`DeepSeek Harness`、`Codex++`、`ChatGPT`、`豆包` 这些装的是图形界面，没有能从命令行调起的入口，接不上——teamlead 要的是一条能读 stdin、写 stdout 的命令。
 
 ### 子 agent 走别的网关
 

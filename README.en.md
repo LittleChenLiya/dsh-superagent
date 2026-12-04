@@ -19,7 +19,7 @@ npx -y @xiangyixie/teamlead run "Group the feedback in feedback.csv into three r
 What happens, in order:
 
 1. It reads the working directory and splits the goal into subtasks that can run at the same time.
-2. It runs them with an agent CLI you already installed and logged in (default `claude`, or `--backend codex`).
+2. It runs them with an agent CLI you already installed and logged in (default `claude`, or `--backend codex` / `--backend opencode`).
 3. It watches each line; a failure keeps its reason instead of claiming success.
 4. It merges everything into one report and prints it.
 
@@ -34,23 +34,34 @@ teamlead list                        # recent runs
 teamlead doctor                      # which command is used, where state lives
 ```
 
-Run `teamlead doctor` first: it tells you whether `claude` / `codex` are on PATH. Child agents use those CLIs' own login state; teamlead never stores a key.
+Run `teamlead doctor` first: it tells you whether `claude` / `codex` / `opencode` are found, and when it falls back to the copy a desktop app installed. Child agents use those CLIs' own login state; teamlead never stores a key.
+
+### OpenCode: the desktop app already brings a CLI
+
+The OpenCode desktop installer ships a CLI. On Windows teamlead finds it by itself, with nothing extra to install and nothing to add to PATH:
+
+```bash
+teamlead run "Group the feedback in feedback.csv into three themes, put them in deliverables/" --backend opencode
+```
+
+It runs `opencode run --auto --format json`: `--auto` lets the child edit files without a permission prompt nobody can answer, and `--format json` is what makes tokens and cost readable. The account you logged into in the desktop app applies as is.
+
+If `opencode` is already on PATH (say `npm i -g opencode-ai`), that copy is used instead.
 
 ### Bring your own agent command
 
-`claude` and `codex` are built in. Anything else goes through `--agent-command`, or the `TEAMLEAD_AGENT_COMMAND` env var. There is one rule: the command reads the prompt from stdin and writes the answer to stdout.
+`claude`, `codex` and `opencode` are built in. Anything else goes through `--agent-command`, or the `TEAMLEAD_AGENT_COMMAND` env var. There is one rule: the command reads the prompt from stdin and writes the answer to stdout.
 
 ```bash
-teamlead run "translate the README into English" --agent-command "opencode run"
+teamlead run "translate the README into English" --agent-command "my-agent"
 ```
 
-The lines below follow each project's own docs. Apart from `claude` and `codex`, none of them is installed on this machine, so start with a one-line goal when you try one:
+The lines below follow each project's own docs. Neither command is installed on this machine, so start with a one-line goal when you try one:
 
 | CLI | How to wire it | Notes |
 | --- | --- | --- |
 | Gemini CLI | `--agent-command "gemini"` | Piping into `gemini` is its headless mode and the answer goes to stdout. Add `--yolo` for it to actually edit files; without it you only get advice |
 | Qwen Code | `--agent-command "qwen"` | Same lineage as Gemini CLI, piped input is treated as headless input too; `-p "..."` works as well, but the prompt then has to sit in the argument |
-| OpenCode | `--agent-command "opencode run"` | The docs only promise `opencode run [message..]`; whether an empty message falls back to stdin is not documented, so switch commands if it fails |
 
 Some commands take no stdin and only accept a file holding the message (for example `aider`). Write `{prompt_file}` in the command line instead: teamlead writes the prompt to a temp file, substitutes its path, and removes the file afterwards.
 
@@ -58,7 +69,9 @@ Some commands take no stdin and only accept a file holding the message (for exam
 teamlead run "turn note.md into a step list" --agent-command "aider --message-file {prompt_file} --yes-always"
 ```
 
-Output from these commands is read as plain text; only the claude JSON envelope carries usage, so token counts for the rest are recorded as unknown. Commands not listed here (Cursor CLI, Crush, …) work as long as they satisfy the rule above; no flags are made up for the ones I have not installed.
+Output from these commands is read as plain text; only the claude JSON envelope and the opencode event stream carry usage, so token counts for the rest are recorded as unknown. Commands not listed here (Cursor CLI, Crush, …) work as long as they satisfy the rule above; no flags are made up for the ones I have not installed.
+
+Qoder, Trae, DeepSeek Harness, Codex++, ChatGPT and 豆包 are graphical apps with nothing to call from a terminal, so they cannot be a backend: teamlead needs a command that reads stdin and writes stdout.
 
 ### Point the child at another gateway
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.15 — 2026-12-04
+
+- 新增 `--backend opencode`：OpenCode 桌面版的安装包里带了一份 CLI，Windows 上 teamlead 会自己找到它，不用另装、也不用加进 PATH；PATH 上已经有 `opencode` 时优先用 PATH 上那个。
+- opencode 后端走 `run --auto --format json`：prompt 从 stdin 进，`--auto` 让它能直接改文件，`--format json` 的事件流能读出 token 和花费，是第三个能记账的后端。
+- `teamlead doctor` 会标出「桌面版自带」，并说明用的是哪个文件。
+- README 补上「OpenCode：装了桌面版就能用」，并写清 Qoder、Trae、DeepSeek Harness、Codex++、ChatGPT、豆包 只有图形界面，接不上。
+- 端到端验证：`teamlead run "在当前目录创建 hello.txt…" --backend opencode` 在空目录跑完 2/2 子任务，文件 11 字节且内容正确，用量记到 4 次调用、43310 tokens。
+
 ## 0.27.14 — 2026-12-04
 
 - 新增 Claude Code 插件：`claude plugin marketplace add LittleChenLiya/teamlead` 再 `claude plugin install teamlead@teamlead`，装好自动挂上同一个 MCP 服务，并带 `/teamlead:run`、`status`、`report`、`resume`、`list`、`cancel` 六个命令。插件里没有第二套实现，只有几个命令文件和一份 `.mcp.json`。

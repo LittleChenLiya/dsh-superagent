@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "teamlead",
-  "version": "0.27.14",
+  "version": "0.27.15",
   "description": "把一句话目标拆成几条并行任务线，跑完合并成一份报告。",
   "author": {
     "name": "Admire (LittleChenLiya)",

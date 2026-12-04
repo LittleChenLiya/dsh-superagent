@@ -28,7 +28,7 @@ const USAGE = `用法：teamlead <命令> [参数]
   teamlead doctor              检查当前用的是哪个 agent 命令、状态存在哪
 
 run 的选项：
-  --backend <名字>    子 agent 用哪个已安装的命令（claude / codex，默认 claude）
+  --backend <名字>    子 agent 用哪个已安装的命令（claude / codex / opencode，默认 claude）
   --agent-command <命令>  自定义子 agent 命令：从 stdin 读 prompt，把答案写到 stdout；
                       命令里写 {prompt_file} 时改成读 teamlead 写好的临时文件
   --agent-env K=V     给子 agent 多带一个环境变量（可重复，K=V 写在一起）
@@ -275,8 +275,10 @@ async function runDoctor(options) {
   const stateDir = resolveStandaloneStateDir(options.stateDir)
   process.stdout.write(`状态目录：${stateDir}\n`)
   for (const [name, preset] of Object.entries(AGENT_PRESETS)) {
-    const found = probe(preset.command)
-    process.stdout.write(`子 agent 命令 ${name}：${found ? `可用（${found}）` : '没找到'}\n`)
+    const resolved = resolveAgentPreset(name)
+    const found = probe(resolved.command)
+    const bundled = resolved.command === preset.command ? '' : '（桌面版自带）'
+    process.stdout.write(`子 agent 命令 ${name}：${found ? `可用 ${found}${bundled}` : '没找到'}\n`)
   }
   const custom = typeof process.env.TEAMLEAD_AGENT_COMMAND === 'string'
     ? process.env.TEAMLEAD_AGENT_COMMAND.trim()
@@ -293,7 +295,9 @@ async function runDoctor(options) {
 function probe(command) {
   const useShell = process.platform === 'win32'
   try {
-    const result = spawnSync(useShell ? `${command} --version` : command, useShell ? [] : ['--version'], {
+    // A bundled CLI sits under a path with spaces, which cmd.exe needs quoted.
+    const launcher = useShell && /\s/u.test(command) ? `"${command}"` : command
+    const result = spawnSync(useShell ? `${launcher} --version` : command, useShell ? [] : ['--version'], {
       shell: useShell,
       windowsHide: true,
       encoding: 'utf8',

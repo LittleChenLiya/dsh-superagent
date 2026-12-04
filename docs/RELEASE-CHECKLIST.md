@@ -39,6 +39,35 @@ The package is `@xiangyixie/teamlead`, the repository is
 
 ---
 
+## Harness coverage — 0.27.15
+
+Built-in child backends are `claude`, `codex` and `opencode`. Each one was run
+for real on this machine; the others below are graphical apps with no headless
+entry point, which is why no preset exists for them.
+
+1. `[x]` `opencode`: the desktop installer ships `opencode-cli.exe` v2.4.2 under
+   `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources`. It is found only
+   when `opencode` is absent from PATH (`bundledCandidates`), and every path is
+   a layout seen here — no other platform's layout is guessed.
+2. `[x]` Verified end to end: `teamlead run "在当前目录创建 hello.txt…"
+   --backend opencode` in an empty directory finished `2/2`, wrote an 11-byte
+   file with the right content, and recorded usage (4 calls, 43310 tokens) from
+   the `step_finish` events. Plain `opencode run` answered a stdin prompt, and
+   `--auto` is what lets it write files unattended.
+3. `[x]` No backend exists for Qoder, Trae, DeepSeek Harness, Codex++, ChatGPT
+   or 豆包: Qoder and Trae only ship native helper modules and a launcher,
+   DeepSeek Harness ships an Electron runtime plus node/pnpm, the rest are chat
+   apps. All of them are GUI-only, so the README says so instead of inventing a
+   command.
+4. `[~]` Not verified: `opencode` installed through npm on Windows (a `.cmd`
+   shim). The preset sets `shellOnWindows: true`, the same path `claude` uses,
+   but no shim of this CLI has been run here.
+5. `[x]` Tests: `parseOpencodeJson` (text joining, summed usage, error event)
+   and `bundledCandidates` (Windows-only, empty for other backends, real file
+   check decides the fallback).
+
+---
+
 ## Harness coverage — 0.27.14
 
 Built-in child backends stay at `claude` and `codex`, because those are the two

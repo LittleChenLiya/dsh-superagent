@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
+import fsp from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  AGENT_PRESETS,
+  bundledCandidates,
   createAgentCli,
   customAgentPreset,
   parseAgentOutput,
   parseClaudeJson,
   parseEnvAssignments,
+  parseOpencodeJson,
   resolveAgentPreset,
   usageOf,
 } from '../lib/agent-cli.js'
@@ -155,4 +160,65 @@ test('an env patch reaches the child and stays out of this process', async () =>
   const seen = JSON.parse(result.output[0].text)
   assert.equal(seen.env, 'relay-ok')
   assert.equal(process.env.TEAMLEAD_TEST_ENV, undefined)
+})
+
+test('opencode events become one answer and a summed usage record', () => {
+  const stdout = [
+    JSON.stringify({ type: 'step_start', part: {} }),
+    JSON.stringify({ type: 'text', part: { type: 'text', text: '第一段' } }),
+    JSON.stringify({ type: 'tool', part: { type: 'tool', tool: 'write' } }),
+    JSON.stringify({ type: 'step_finish', part: { tokens: { input: 100, output: 7, cache: { read: 20 } } } }),
+    JSON.stringify({ type: 'text', part: { type: 'text', text: '第二段' } }),
+    'not json at all',
+    JSON.stringify({ type: 'step_finish', part: { tokens: { input: 10, output: 3, cache: { read: 0 } } } }),
+  ].join('\n')
+  const parsed = parseOpencodeJson(stdout)
+  assert.equal(parsed.text, '第一段\n第二段')
+  assert.equal(parsed.isError, false)
+  assert.equal(parsed.usage.inputTokens, 110)
+  assert.equal(parsed.usage.outputTokens, 10)
+  assert.equal(parsed.usage.cacheReadTokens, 20)
+  assert.equal(parsed.usage.totalTokens, 140)
+  assert.equal(parsed.usage.modelCalls, 2)
+})
+
+test('an opencode error event is a failure, never an empty answer', () => {
+  const parsed = parseOpencodeJson(JSON.stringify({ type: 'error', error: { message: '模型额度用完了' } }))
+  assert.equal(parsed.isError, true)
+  assert.equal(parsed.text, '模型额度用完了')
+  assert.equal(parsed.usage, null)
+})
+
+test('the opencode preset keeps the prompt on stdin and reads the json events', () => {
+  const preset = AGENT_PRESETS.opencode
+  assert.deepEqual([...preset.args], ['run', '--auto', '--format', 'json'])
+  assert.equal(preset.stdin, true)
+  // Appending the claude-style `-` would make opencode treat it as a message.
+  assert.equal(preset.appendStdinArg, false)
+  assert.equal(preset.parse, parseOpencodeJson)
+  assert.equal(resolveAgentPreset('opencode').name, 'opencode')
+})
+
+test('the bundled CLI is only looked for on Windows and only when missing from PATH', async () => {
+  const fake = { LOCALAPPDATA: path.join('C:', 'Users', 'someone', 'AppData', 'Local') }
+  const candidates = bundledCandidates('opencode', fake)
+  if (process.platform === 'win32') {
+    assert.deepEqual(candidates, [path.join(fake.LOCALAPPDATA, 'Programs', 'ai.opencode.desktop', 'resources', 'opencode-cli.exe')])
+  } else {
+    assert.deepEqual(candidates, [], 'other platforms install the CLI on PATH instead')
+  }
+  // A backend without a known desktop bundle never guesses a path.
+  assert.deepEqual(bundledCandidates('claude', fake), [])
+
+  // The fallback is a real file check, so a fake install proves it is wired up.
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'teamlead-bundled-'))
+  const exe = path.join(root, 'Programs', 'ai.opencode.desktop', 'resources', 'opencode-cli.exe')
+  await fsp.mkdir(path.dirname(exe), { recursive: true })
+  await fsp.writeFile(exe, '')
+  try {
+    const resolved = resolveAgentPreset('opencode', { LOCALAPPDATA: root, PATH: '', PATHEXT: '.EXE' })
+    assert.equal(resolved.command, process.platform === 'win32' ? exe : 'opencode')
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true })
+  }
 })
