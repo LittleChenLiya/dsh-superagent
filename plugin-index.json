@@ -27,6 +27,18 @@
       },
       "versions": [
         {
+          "version": "0.27.15",
+          "publishTimestamp": 1796357376,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/LittleChenLiya/teamlead",
+            "commit": "57acef6fed6d7a7e1bce4dff35b4e7f1d964f2fd"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+          }
+        },
+        {
           "version": "0.27.14",
           "publishTimestamp": 1796355944,
           "source": {
