@@ -8,7 +8,7 @@
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![终端里一次真实运行：一句话开跑，子 agent 并行干活，最后打印合并报告](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
+![在 DeepSeek Harness 里一次真实运行：一句话目标，几条任务线并行跑，最后合并成一份总结](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## 一条命令
 

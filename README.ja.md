@@ -8,7 +8,7 @@
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![空の画面のサンプルを押すと3本が並行し、最後にまとめが出る](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
+![DeepSeek Harness での実際の実行：ひとつのゴールが並行するタスクラインに分かれ、最後に統合レポートが出る](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## コマンド1つ
 
