@@ -15,9 +15,9 @@ an offline test.
 The package is `@xiangyixie/teamlead`, the repository is
 `LittleChenLiya/teamlead`, and the old package is deprecated.
 
-1. `[x]` Published `@xiangyixie/teamlead@0.27.11` (122 files, 2.3 MB). The
-   registry answered `202` and made the version readable about five minutes
-   later.
+1. `[x]` Published `@xiangyixie/teamlead@0.27.11`, then `0.27.12` with
+   `teamlead resume` (122 files, 2.3 MB). The registry answers `202` and makes
+   a new version readable about five minutes later.
 2. `[x]` Deprecated every old version:
    `npm deprecate @xiangyixie/dsh-superagent@<=0.27.11 "renamed: install @xiangyixie/teamlead"`.
 3. `[x]` `npx -y @xiangyixie/teamlead@0.27.11 doctor` installs from the
@@ -26,11 +26,14 @@ The package is `@xiangyixie/teamlead`, the repository is
    URLs, but `raw.githubusercontent.com` links used by the README screenshots
    do not redirect, so every `docs/images/*` URL, `repository`/`homepage`/`bugs`
    field and docs link now points at `LittleChenLiya/teamlead`.
-5. `[x]` `plugin-index.json` now names `@xiangyixie/teamlead` with its single
-   published `0.27.11` entry, sourced from commit `f2fc1c7`.
-6. `[ ]` Still needs a working agent CLI on this machine (both `claude` and
-   `codex` hang headless here): run `teamlead run` once and paste the real
-   terminal output into the README first screen, or record it.
+5. `[x]` `plugin-index.json` names `@xiangyixie/teamlead` with its published
+   `0.27.12` (commit `0d77c1f`) and `0.27.11` (commit `f2fc1c7`) entries.
+6. `[x]` Ran it for real: `codex` was pointed at a plain OpenAI-compatible
+   relay through an isolated `CODEX_HOME`, because both CLIs on this machine
+   route through host-only gateways and hang headless. One run wrote
+   `hello.txt`; another was killed mid-run, listed as `interrupted`, then
+   finished with `teamlead resume`. The README first screen carries that
+   transcript.
 
 ---
 
