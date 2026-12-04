@@ -38,6 +38,20 @@ Run `teamlead doctor` first: it tells you whether `claude` / `codex` are on PATH
 
 Any other command works too: `--agent-command "gemini -p -"`, as long as it reads the prompt from stdin and writes the answer to stdout; the whole line can also live in `TEAMLEAD_AGENT_COMMAND`.
 
+### Point the child at another gateway
+
+When `claude` or `codex` is configured to go through a host-only gateway, a headless run hangs on that route. `--agent-env` changes the route for one run without touching the global config:
+
+```bash
+teamlead run "translate the README" --backend codex \
+  --agent-env CODEX_HOME=/path/to/relay-codex \
+  --agent-env OPENAI_API_KEY=sk-...
+```
+
+Put a one-off `config.toml` in that `CODEX_HOME`: `base_url` points at a relay that speaks the Responses API, and `env_key = "OPENAI_API_KEY"` makes the key arrive from the flag above.
+
+`--agent-env` repeats, and `KEY=VALUE` stays one argument. Values show up in the process list; for anything long-lived, prefer a key already present in the parent environment over a flag.
+
 ## One real run
 
 `--backend codex` in an empty directory, told to write `hello.txt`:

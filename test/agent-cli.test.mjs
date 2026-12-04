@@ -8,6 +8,7 @@ import {
   customAgentPreset,
   parseAgentOutput,
   parseClaudeJson,
+  parseEnvAssignments,
   resolveAgentPreset,
   usageOf,
 } from '../lib/agent-cli.js'
@@ -112,4 +113,31 @@ test('an unknown CLI output is read as text, a claude envelope keeps its usage',
   assert.equal(claude.usage.inputTokens, 3)
   // Another tool's JSON keeps its shape instead of collapsing to an empty answer.
   assert.equal(parseAgentOutput('{"other":"shape"}').text, '{"other":"shape"}')
+})
+
+test('--agent-env assignments are parsed, and a bad one is refused', () => {
+  assert.deepEqual(parseEnvAssignments([]), {})
+  assert.deepEqual(parseEnvAssignments(['A=1', ' B=two words ']), { A: '1', B: 'two words' })
+  assert.throws(() => parseEnvAssignments(['NOEQUALS']), /KEY=VALUE/u)
+  assert.throws(() => parseEnvAssignments(['1A=x']), /not a valid/u)
+  // A stale token silently shadowing a fresh one is hard to spot from output.
+  assert.throws(() => parseEnvAssignments(['A=1', 'A=2']), /more than once/u)
+})
+
+test('an env patch reaches the child and stays out of this process', async () => {
+  const agent = createAgentCli({
+    preset: {
+      name: 'echo',
+      command: process.execPath,
+      args: [echoFixture],
+      stdin: true,
+      shellOnWindows: false,
+      parse: parseAgentOutput,
+    },
+    env: { TEAMLEAD_TEST_ENV: 'relay-ok' },
+  })
+  const result = await (await agent.spawnChild({ label: 'w1', prompt: '随便一个任务' })).result
+  const seen = JSON.parse(result.output[0].text)
+  assert.equal(seen.env, 'relay-ok')
+  assert.equal(process.env.TEAMLEAD_TEST_ENV, undefined)
 })

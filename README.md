@@ -38,6 +38,20 @@ teamlead doctor                      # 用的是哪个命令、状态存在哪
 
 换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
 
+### 子 agent 走别的网关
+
+`claude` / `codex` 被配成走宿主或公司的网关时，headless 跑会挂在那个入口上。用 `--agent-env` 只给这次运行换路由，不动全局配置：
+
+```bash
+teamlead run "把 README 翻译成英文" --backend codex \
+  --agent-env CODEX_HOME=/path/to/relay-codex \
+  --agent-env OPENAI_API_KEY=sk-...
+```
+
+那个 `CODEX_HOME` 里放一份只给这次运行用的 `config.toml`：`base_url` 指向支持 Responses API 的中转地址，`env_key` 写 `OPENAI_API_KEY`，key 由上面那条命令传进去。
+
+`--agent-env` 可以重复，`KEY=VALUE` 要写成一段。它会出现在进程列表里，长期密钥优先用父进程已有的环境变量，别直接写在命令行。
+
 ## 一次真实运行
 
 `--backend codex`，让它在空目录里把 `hello.txt` 写出来：

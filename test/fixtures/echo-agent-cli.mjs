@@ -9,4 +9,5 @@ for await (const chunk of process.stdin) chunks.push(chunk)
 process.stdout.write(JSON.stringify({
   args: process.argv.slice(2),
   prompt: Buffer.concat(chunks).toString('utf8'),
+  env: process.env.TEAMLEAD_TEST_ENV ?? null,
 }))

@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { AGENT_PRESETS, resolveAgentPreset } from '../lib/agent-cli.js'
+import { AGENT_PRESETS, parseEnvAssignments, resolveAgentPreset } from '../lib/agent-cli.js'
 import { resolveConfig } from '../lib/index.js'
 import { TERMINAL_STATUSES } from '../lib/store.js'
 import { createStandaloneRuntime, resolveStandaloneStateDir } from '../lib/standalone.js'
@@ -30,6 +30,7 @@ const USAGE = `用法：teamlead <命令> [参数]
 run 的选项：
   --backend <名字>    子 agent 用哪个已安装的命令（claude / codex，默认 claude）
   --agent-command <命令>  自定义子 agent 命令：从 stdin 读 prompt，把答案写到 stdout
+  --agent-env K=V     给子 agent 多带一个环境变量（可重复，K=V 写在一起）
   --cwd <目录>        这次运行的工作目录（默认当前目录）
   --state-dir <目录>  运行状态存哪（默认 ~/.teamlead/state）
   --model <名字>      记录在用量里，不传给命令本身
@@ -58,6 +59,7 @@ export function parseArgs(argv) {
     runId: null,
     backend: null,
     agentCommand: null,
+    agentEnv: [],
     cwd: null,
     stateDir: null,
     model: null,
@@ -84,6 +86,11 @@ export function parseArgs(argv) {
     }
     if (arg === '--agent-command') {
       options.agentCommand = valueOf(rest, 0, '--agent-command')
+      rest.shift()
+      continue
+    }
+    if (arg === '--agent-env') {
+      options.agentEnv.push(valueOf(rest, 0, '--agent-env'))
       rest.shift()
       continue
     }
@@ -174,6 +181,13 @@ async function main(argv) {
   }
   if (options.command === 'doctor') return runDoctor(options)
 
+  let agentEnv = {}
+  try {
+    agentEnv = parseEnvAssignments(options.agentEnv)
+  } catch (error) {
+    throw new UsageError(error.message)
+  }
+
   const runtime = await createStandaloneRuntime({
     config: resolveConfig({ ...(options.maxSubtasks ? { maxSubtasks: options.maxSubtasks } : {}) }),
     stateDir: options.stateDir ?? undefined,
@@ -181,6 +195,7 @@ async function main(argv) {
     backend: options.backend ?? undefined,
     commandLine: options.agentCommand ?? undefined,
     model: options.model ?? undefined,
+    env: { ...process.env, ...agentEnv },
     log: message => process.stderr.write(`[teamlead] ${message}\n`),
   }).init()
 

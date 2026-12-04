@@ -168,6 +168,16 @@ test('a run left behind by a dead process is adopted by resume', async t => {
   assert.equal(run.status, 'completed', run.error ?? '')
 })
 
+test('--agent-env is collected, and a malformed pair stops the CLI with exit 2', async () => {
+  const { parseArgs } = await import('../bin/teamlead.js')
+  const options = parseArgs(['run', '目标', '--agent-env', 'A=1', '--agent-env', 'B=2'])
+  assert.deepEqual(options.agentEnv, ['A=1', 'B=2'])
+
+  const done = await startBin('teamlead.js', ['run', '目标', '--agent-env', 'BROKEN']).done
+  assert.equal(done.code, 2, done.stderr)
+  assert.match(done.stderr, /KEY=VALUE/u)
+})
+
 test('an unknown flag stops the MCP entry point with a usage message on stderr', async () => {
   const { done } = startBin('teamlead-mcp.js', ['--nope', 'x'], { input: '' })
   const { code, stdout, stderr } = await done
