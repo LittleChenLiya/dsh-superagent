@@ -1342,7 +1342,7 @@ path except the new spending caps, the cost line, and two operator utilities.
   `forbidden-host`, `no-session`, `body-too-large`, …) so a client can tell a
   bad token from a broken run.
 - The contract, security model, and client examples are in
-  [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md);
+  [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md);
   verified against real `dsh@0.2.2-rc.1` with 17 checks in
   `docs/e2e/transcripts/control-plane.log`, plus a two-host cross-process cancel
   run in `docs/e2e/transcripts/cross-cancel.log`.

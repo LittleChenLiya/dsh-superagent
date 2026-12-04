@@ -4,7 +4,7 @@
 
 把一句目标交给它，它自己拆成几条并行的任务线，跑完汇总成一份报告；你只在关键判断时被叫一次。装不装宿主都能用。
 
-![桌面端侧边栏的「超级智能体」入口](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
+![桌面端侧边栏的「超级智能体」入口](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/sidebar-entry.png)
 
 ## 不想装宿主：一条命令
 
@@ -48,15 +48,15 @@ dsh-superagent 把这件事接过去：你说一句目标，它负责拆、负�
 
 ### 任务线卡：几条活一起跑
 
-![控制台对话里的任务线卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![控制台对话里的任务线卡](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### 全部完成：汇总与产物
 
-![全部完成的汇总与产物](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![全部完成的汇总与产物](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### 需要你点头时，才出现一张卡
 
-![等待决定的审批卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![等待决定的审批卡](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## 快速开始
 
@@ -72,7 +72,7 @@ dsh-superagent 把这件事接过去：你说一句目标，它负责拆、负�
 dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
-装完**重启 DSH**（插件只在宿主启动时加载一次）。也可以从「发现」页添加[插件索引](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)一键安装；升级一律先 `remove` 再 `add`。
+装完**重启 DSH**（插件只在宿主启动时加载一次）。也可以从「发现」页添加[插件索引](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json)一键安装；升级一律先 `remove` 再 `add`。
 
 ### 2. 模型（多数情况不用配）
 
@@ -203,7 +203,7 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 | `mcpMemory.env` | `{}` | stdio 环境变量；值可用 `$NAME` 或 `{ env: "NAME" }` 引用。 |
 | `mcpMemory.url` | 空 | streamable-http 的绝对 HTTP(S) 地址，不得内嵌凭据。 |
 | `mcpMemory.headers` | `{}` | streamable-http 请求头；凭据推荐用环境变量引用。 |
-| `controlPort` | 关 | 嵌入接口的回环端口；`0` 让系统挑一个空闲端口。见 [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md)。 |
+| `controlPort` | 关 | 嵌入接口的回环端口；`0` 让系统挑一个空闲端口。见 [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md)。 |
 | `workspaceIsolation` | `false` | 给每个 worker 一个自己的 git worktree，避免并行 worker 互相覆盖。见[按 worker 隔离工作区](#按-worker-隔离工作区)。 |
 | `workspaceRoot` | 会话目录（见 `workspaceBase`） | `workspaceIsolation` 打开时，worker 在其中被隔离的仓库。必须是至少有一次提交的 git 工作树。 |
 | `workspaceBase` | `session` | 隔离的基准目录。`session` 用当前会话的目录（或 git 从它解析出的仓库根），`workspaceRoot` 只有指向同一目录时才生效；`config` 恢复旧行为，始终使用 `workspaceRoot`。两者不一致时 status 打印 `workspace warning`，并在日志里说明，不会静默改用另一个项目。 |
@@ -689,7 +689,7 @@ run 周围有两层互相独立的东西。**策略**决定某个动作能否发
 
 ### 策略
 
-把 [docs/policy.example.json](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/policy.example.json) 复制到
+把 [docs/policy.example.json](https://github.com/LittleChenLiya/teamlead/blob/main/docs/policy.example.json) 复制到
 `<stateDir>/policy.json`，或用 `policyFile` 指定另一个文件。规则按这个顺序匹配：
 
 1. `paths.deny` / `commands.deny` 模式 -> `deny`（deny 永远优先）；
@@ -819,11 +819,11 @@ run 笔记本的行为与之前完全一致。
 
 ## 观察与报告
 
-![run 报告预览](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-preview.jpg?raw=true)
+![run 报告预览](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-preview.jpg?raw=true)
 
 _一份由 40 次真实宿主 run 渲染出来的报告顶部。完整页面——时间线、
 泳道图、调用与花费曲线、失败标注、run 表——在
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)。_
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)。_
 
 包里带五个运维工具，不需要会话，也不增加运行时依赖。`watch`、`report`、`archive` 和 `sync`
 读的是与工具相同的持久 run 文件；`doctor` 检查安装本身。
@@ -845,15 +845,15 @@ node "$PKG/bin/report.js" --out report.html       # self-contained HTML page
 `stateDir` 时要传它。
 
 **`watch`** 在备用屏幕上为每个 run 画一行——id、状态、已用调用数对上限、已耗时、此刻在做什么，以及父会话——并在 Ctrl-C、SIGTERM 或管道关闭时恢复光标。状态变化立即重绘；空闲面板每秒只读一个小文件。同一时刻活着的 run 共享编号边栏，所以并行工作看起来是一组，而不是互不相关的行。等待中的行先显示占着空位的那个 run，再显示队列位置，因为窄单元格从右边截断，而占位者才是可操作的信息。`--once` 打印单帧纯文本，
-[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/watch-panel.log) 捕获的就是这个，来自 40 次真实 run。
+[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/watch-panel.log) 捕获的就是这个，来自 40 次真实 run。
 
 **`report`** 把记录下来的 run 渲染成一个 HTML 文件：内联 CSS、内联 SVG、
 不含脚本、字体、图片，也不联网。它有时间线（每个 run 的开始、结束，以及推导出的规划/执行/合并阶段）；泳道图，泳道数等于峰值并发；累计模型调用与花费曲线；明确的失败、取消、中断标注；以及一张 run 表。每个
 worker 的重试链和它占 run 墙钟的比例列在结果旁边，所以一个昂贵而飘忽的子任务能被看见，而不只是它最终的失败。
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)
 是宿主 e2e 的 40-run 报告——直接打开即可，不请求任何东西——
 而
-[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/report-cli.log)
+[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/report-cli.log)
 记录了命令本身，以及一次零外部引用的审计。
 
 **`doctor`** 在宿主之前回答"装是装上了，为什么什么都不工作？"。它只读：不安装、不挂载、不修改 profile。每项检查一个块——导入的文件对 `files` 白名单、声明的文件对磁盘实况、已安装副本对同版本已发布的 tarball、profile 的 bundle 注册，以及注册的十三个工具——每个失败后面跟着能修好它的命令。
@@ -947,7 +947,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$URL/runs"
 ```
 
 完整契约——路由、错误 id、安全模型、生命周期、客户端
-示例——在 [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md)。它是可选开启的、只走回环，
+示例——在 [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md)。它是可选开启的、只走回环，
 没有远程模式，也没有免认证模式。
 
 ## 对话控制台
@@ -1289,8 +1289,8 @@ npm pack        # inspect what would ship
 ```
 
 "可以发布"意味着什么，写成了可勾选的行，在
-[docs/DONE.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DONE.md)；其中大部分条目指向的真实宿主运行记录在
-[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e-2026-11-14.md)。
+[docs/DONE.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DONE.md)；其中大部分条目指向的真实宿主运行记录在
+[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e-2026-11-14.md)。
 
 代码布局是「一个能力一个模块」：`lib/index.js` 只做插件注册和工具 schema，
 `lib/orchestrator.js` 管排序、重试、预算、取消和 resume，`lib/store.js` 管 run 文件，

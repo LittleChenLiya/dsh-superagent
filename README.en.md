@@ -8,7 +8,7 @@ It runs with or without a host: a standalone CLI, an MCP server for Claude Code 
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![One example action on the empty state, three parallel lines, one merged note](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+![One example action on the empty state, three parallel lines, one merged note](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## One command
 
@@ -63,15 +63,15 @@ Restart DSH afterwards. The plugin runs on the session's model route, so no extr
 
 ### Task lines: several jobs at once
 
-![Task lines in the console conversation](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![Task lines in the console conversation](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### All done: summary and artifacts
 
-![Summary and artifacts once everything finished](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![Summary and artifacts once everything finished](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### A card appears only when you need to decide
 
-![An approval card waiting for a decision](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![An approval card waiting for a decision](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## Compared with juggling sessions
 
@@ -108,7 +108,7 @@ This project was called `dsh-superagent`, published as `@xiangyixie/dsh-superage
 
 ## Docs
 
-If it saves you the job of juggling sessions, a star keeps it going: [Star the repo](https://github.com/LittleChenLiya/dsh-superagent)
+If it saves you the job of juggling sessions, a star keeps it going: [Star the repo](https://github.com/LittleChenLiya/teamlead)
 
 - [Full Chinese manual](README.zh.md) (every config key, troubleshooting, internals)
 - [Host compatibility](docs/host-compat.md)

@@ -1,4 +1,4 @@
-中文 | [English](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DETAIL.md)
+中文 | [English](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DETAIL.md)
 
 # 超级智能体
 
@@ -17,13 +17,13 @@
 桌面应用的「添加插件」对话框接受三种输入，任选一种：
 
 1. **包名**：`@xiangyixie/dsh-superagent@0.25.0`
-2. **GitHub 仓库**：`https://github.com/LittleChenLiya/dsh-superagent`
+2. **GitHub 仓库**：`https://github.com/LittleChenLiya/teamlead`
 3. **本地目录**：`file:` 加上插件目录的绝对路径
 
 也可以从「发现」页添加插件索引，然后一键安装：
 
 ```
-https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json
+https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json
 ```
 
 升级时是**先卸载再装新版**。同一个 profile 里的其他插件也要先卸载，再装它们的新版；不要让对话框直接覆盖。
@@ -37,4 +37,4 @@ worker 默认只做规划与读写；如果要让它运行命令、构建或测�
 - 不可逆操作、文件上传和域名访问都受策略约束，可随时停止。
 - 成本按配置的价目表估算；没有价目的模型明确标成 `unpriced`，不会显示成 0。多币种分别合计，不跨币种相加。
 
-完整的命令、配置和设计说明见 [README](https://github.com/LittleChenLiya/dsh-superagent#readme)。
+完整的命令、配置和设计说明见 [README](https://github.com/LittleChenLiya/teamlead#readme)。

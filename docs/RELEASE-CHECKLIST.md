@@ -23,10 +23,10 @@ cannot change either; these steps must be run by the publisher:
    installable, which is what keeps existing profiles working.
 3. `[ ]` `npm view @xiangyixie/teamlead version` and install it once from a
    clean profile before announcing anything.
-4. `[ ]` Rename the GitHub repository to `teamlead`. GitHub redirects the web
+4. `[x]` Rename the GitHub repository to `teamlead`. GitHub redirects the web
    URLs, but `raw.githubusercontent.com` links used by the README screenshots
-   do not redirect, so update every `docs/images/*` URL in the READMEs in the
-   same change.
+   do not redirect, so every `docs/images/*` URL, `repository`/`homepage`/`bugs`
+   field and docs link now points at `LittleChenLiya/teamlead`.
 5. `[ ]` Point `plugin-index.json` at the new package name plus its first
    published version; the DSH discover page installs straight from that file.
 6. `[ ]` On a machine with `claude` or `codex` installed, run

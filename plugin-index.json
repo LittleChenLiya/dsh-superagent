@@ -21,9 +21,9 @@
       },
       "icon": "icon.svg",
       "author": "Admire (LittleChenLiya)",
-      "homepage": "https://github.com/LittleChenLiya/dsh-superagent#readme",
+      "homepage": "https://github.com/LittleChenLiya/teamlead#readme",
       "repository": {
-        "url": "https://github.com/LittleChenLiya/dsh-superagent"
+        "url": "https://github.com/LittleChenLiya/teamlead"
       },
       "versions": [
         {
@@ -31,7 +31,7 @@
           "publishTimestamp": 1795094878,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "e14bc946e29c7ad8717df91d14146eefbf3243ca"
           },
           "engines": {
@@ -43,7 +43,7 @@
           "publishTimestamp": 1794964957,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "9c4e6a878f73e178776152c44a3e69203be272eb"
           },
           "engines": {
@@ -55,7 +55,7 @@
           "publishTimestamp": 1794957987,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "981d29f5850d517ada000c510d45ec2bd85d9188"
           },
           "engines": {
@@ -67,7 +67,7 @@
           "publishTimestamp": 1794957832,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "b0c099c260f3d32c332e35a463bcbdf287d0393d"
           },
           "engines": {
@@ -79,7 +79,7 @@
           "publishTimestamp": 1794916681,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "518312c708db4e6b8d561f5401aaf4c141be53b8"
           },
           "engines": {
@@ -91,7 +91,7 @@
           "publishTimestamp": 1794915252,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "e021fa0c867f8119acf1ea06122e43bd036caeb6"
           },
           "engines": {
@@ -103,7 +103,7 @@
           "publishTimestamp": 1794914637,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "a380f921a8bdcfaf6af4ee86699483f337895a84"
           },
           "engines": {
@@ -115,7 +115,7 @@
           "publishTimestamp": 1794914111,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "89e8b016695e96ba489c5ccda0bb58126044f468"
           },
           "engines": {
@@ -127,7 +127,7 @@
           "publishTimestamp": 1794913312,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "c36f4a01ae35543aa107fb7e7d06629ee17ddbbf"
           },
           "engines": {
@@ -139,7 +139,7 @@
           "publishTimestamp": 1794912814,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "838f1e02fae405063779cb541328a22927067513"
           },
           "engines": {
@@ -151,7 +151,7 @@
           "publishTimestamp": 1794912547,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "4b91fcde737e94a43477d3427ae4c1d58f588125"
           },
           "engines": {
@@ -163,7 +163,7 @@
           "publishTimestamp": 1794911405,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "83e085cc895b8242a7117fe6bbcd05a7424034c6"
           },
           "engines": {
@@ -175,7 +175,7 @@
           "publishTimestamp": 1794907910,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "0d4178199971ed3db5468e2761f8147e42c9cb92"
           },
           "engines": {
@@ -187,7 +187,7 @@
           "publishTimestamp": 1794907005,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "c7afc09ceff990c0f005fab37bf6c48806252ab1"
           },
           "engines": {
@@ -199,7 +199,7 @@
           "publishTimestamp": 1794904909,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "25d40737abd5a5672ff89d8a03497b40c527476c"
           },
           "engines": {
@@ -211,7 +211,7 @@
           "publishTimestamp": 1794904496,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "b788166b0e51b432d610a325ff60dcc30a8c11e4"
           },
           "engines": {
@@ -223,7 +223,7 @@
           "publishTimestamp": 1794903625,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "9f7869a1a42614e30551792c658b111397fdc25e"
           },
           "engines": {
@@ -235,7 +235,7 @@
           "publishTimestamp": 1794903027,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "0e216079d2d6f3483e34156741880ca6beedf67a"
           },
           "engines": {
@@ -247,7 +247,7 @@
           "publishTimestamp": 1794902131,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "c330f706e49a48dada1a6a04909aa7b6db92875a"
           },
           "engines": {
@@ -259,7 +259,7 @@
           "publishTimestamp": 1794901594,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "c6b1f1c8cc7ca661d94e943a6afe64806de68fc6"
           },
           "engines": {
@@ -271,7 +271,7 @@
           "publishTimestamp": 1794901029,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "64d41885bae8098d6d53a71afba4f8513e9b9ab8"
           },
           "engines": {
@@ -283,7 +283,7 @@
           "publishTimestamp": 1794899481,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "fd6df133db35319f0e7f26dda2a5c672d1789efa"
           },
           "engines": {
@@ -295,7 +295,7 @@
           "publishTimestamp": 1794896524,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "33ad9f2b07578ca86dc907903ea9460adad802bb"
           },
           "engines": {
@@ -307,7 +307,7 @@
           "publishTimestamp": 1794924016,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "82efc17a0a4b66a8f4c8d47aac0edb98a6528ca1"
           },
           "engines": {
@@ -319,7 +319,7 @@
           "publishTimestamp": 1794923659,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "3235096be88e02bac2fffb103ce67d85e7299a25"
           },
           "engines": {
@@ -331,7 +331,7 @@
           "publishTimestamp": 1794921667,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "110960b471f64f4b0b5fa73508dca574926e42c0"
           },
           "engines": {
@@ -343,7 +343,7 @@
           "publishTimestamp": 1794844412,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "c91812b77ad624d273ee262241e0d0139e93a8c5"
           },
           "engines": {
@@ -355,7 +355,7 @@
           "publishTimestamp": 1794842521,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "15c770b94da134f88759f4a520a5cabddaf73674"
           },
           "engines": {
@@ -367,7 +367,7 @@
           "publishTimestamp": 1794835906,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "36042633dab9030d8eb6a611aa4fdcc006d1526d"
           },
           "engines": {
@@ -379,7 +379,7 @@
           "publishTimestamp": 1794834651,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "44e04b3f63edee2ea1d4262301e1fc8a37c90aff"
           },
           "engines": {
@@ -391,7 +391,7 @@
           "publishTimestamp": 1794830703,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "0025950da246dd994bd203fac860ae8273ebc570"
           },
           "engines": {
@@ -403,7 +403,7 @@
           "publishTimestamp": 1794820843,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "30bd788b91bfc1574d65d9c63d824a196259ad70"
           },
           "engines": {
@@ -415,7 +415,7 @@
           "publishTimestamp": 1794805400,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "90a28d412b8cb2869852b1a0ade3eec382fe981c"
           },
           "engines": {
@@ -427,7 +427,7 @@
           "publishTimestamp": 1794766167,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "ade03c15ab12a0da4129c2fc91436f84d55fa76c"
           },
           "engines": {
@@ -439,7 +439,7 @@
           "publishTimestamp": 1794759871,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "ddab2bf5e789fb545f7f2598f87272e867532f5f"
           },
           "engines": {
@@ -451,7 +451,7 @@
           "publishTimestamp": 1794769517,
           "source": {
             "type": "git",
-            "url": "https://github.com/LittleChenLiya/dsh-superagent",
+            "url": "https://github.com/LittleChenLiya/teamlead",
             "commit": "b352fbd3626a0bef984d4c30875adf08e897b0c0"
           },
           "engines": {

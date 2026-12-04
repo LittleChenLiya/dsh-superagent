@@ -4,7 +4,7 @@
 
 Le das un objetivo y lo divide en líneas de trabajo que pueden correr en paralelo, las reparte entre varios subagentes y al final las une en un solo informe. Funciona con o sin host, y también como plugin de DeepSeek Harness.
 
-![Panel de tareas del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+![Panel de tareas del escritorio](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/desktop-playtest.jpg)
 
 ## Sin host: un comando
 
@@ -55,7 +55,7 @@ Hacerlo a mano se ve así:
 - Revisar cada línea y empujar el siguiente paso
 - Copiar los entregables de varias líneas en un sitio y escribir tú el resumen
 
-![La entrada «Superagente» en la barra lateral del escritorio](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
+![La entrada «Superagente» en la barra lateral del escritorio](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/sidebar-entry.png)
 
 ## Puesta en marcha en 30 segundos
 
@@ -87,15 +87,15 @@ Hacerlo a mano se ve así:
 
 ### Tarjeta de líneas de tarea: varios encargos en paralelo
 
-![La tarjeta de líneas de tarea en la conversación de la consola](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![La tarjeta de líneas de tarea en la conversación de la consola](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### Todo listo: resumen y entregables
 
-![Resumen y entregables al terminar todo](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![Resumen y entregables al terminar todo](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### Una tarjeta aparece solo cuando hace falta tu visto bueno
 
-![La tarjeta de aprobación esperando una decisión](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![La tarjeta de aprobación esperando una decisión](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## Inicio rápido
 
@@ -111,7 +111,7 @@ Línea de comandos:
 dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
-Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
+Después de instalar, **reinicia DSH**. El plugin solo se carga una vez, al arrancar el host. También puedes añadir el [índice de plugins](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json) desde la página «Descubrir» e instalarlo desde ahí. Para actualizar, siempre `remove` primero y luego `add`.
 
 ### 2. Configurar un modelo
 
@@ -237,7 +237,7 @@ Escribe la configuración de línea en `<profile>/cordis.patch.yml`:
 | `mcpMemory.env` | `{}` | Variables de entorno stdio; los valores pueden referenciarse con `$NAME` o `{ env: "NAME" }`. |
 | `mcpMemory.url` | Vacío | Dirección HTTP(S) absoluta de streamable-http; no debe incluir credenciales incrustadas. |
 | `mcpMemory.headers` | `{}` | Cabeceras de streamable-http; para las credenciales se recomienda usar referencias a variables de entorno. |
-| `controlPort` | Desactivado | Puerto de loopback de la interfaz de integración; `0` hace que el sistema elija un puerto libre. Véase [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md). |
+| `controlPort` | Desactivado | Puerto de loopback de la interfaz de integración; `0` hace que el sistema elija un puerto libre. Véase [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md). |
 | `workspaceIsolation` | `false` | Da a cada worker su propio git worktree para evitar que los workers en paralelo se sobrescriban entre sí. Véase [Aislamiento del espacio de trabajo por worker](#aislamiento-del-espacio-de-trabajo-por-worker). |
 | `workspaceRoot` | Directorio de la sesión (véase `workspaceBase`) | Cuando `workspaceIsolation` está activo, el repositorio en el que se aíslan los workers. Debe ser un árbol de trabajo git con al menos un commit. |
 | `workspaceBase` | `session` | Directorio base del aislamiento. `session` usa el directorio de la sesión actual (o la raíz del repositorio que git resuelve a partir de él), y `workspaceRoot` solo tiene efecto si apunta al mismo directorio; `config` restaura el comportamiento anterior y usa siempre `workspaceRoot`. Si no coinciden, status imprime `workspace warning` y lo explica en el log; no cambia en silencio a otro proyecto. |
@@ -719,7 +719,7 @@ Alrededor de una ejecución hay dos capas independientes. La **política** decid
 
 ### Política
 
-Copia [docs/policy.example.json](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/policy.example.json) a
+Copia [docs/policy.example.json](https://github.com/LittleChenLiya/teamlead/blob/main/docs/policy.example.json) a
 `<stateDir>/policy.json`, o indica otro archivo con `policyFile`. Las reglas se emparejan en este orden:
 
 1. Patrones `paths.deny` / `commands.deny` -> `deny` (deny siempre tiene prioridad);
@@ -842,11 +842,11 @@ Los resultados del escaneo se escriben en `<stateDir>/repo-wiki/`, ignorando `.g
 
 ## Observación e informes
 
-![Vista previa del informe de una ejecución](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-preview.jpg?raw=true)
+![Vista previa del informe de una ejecución](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-preview.jpg?raw=true)
 
 _La parte superior de un informe renderizado a partir de 40 ejecuciones reales del host. La página completa —línea de tiempo,
 diagrama de carriles, curvas de llamadas y gasto, anotaciones de fallos y tabla de ejecuciones— está en
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)._
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)._
 
 El paquete incluye cinco herramientas de operación que no necesitan sesión ni añaden dependencias en tiempo de ejecución. `watch`, `report`, `archive` y `sync`
 leen los mismos archivos persistentes de ejecución que las herramientas; `doctor` comprueba la propia instalación.
@@ -868,15 +868,15 @@ y `node_modules/.bin/dsh-superagent-doctor`.
 `stateDir` personalizado.
 
 **`watch`** dibuja una línea por ejecución en la pantalla alternativa —id, estado, llamadas usadas frente al límite, tiempo transcurrido, qué está haciendo en este momento y la sesión padre— y restaura el cursor con Ctrl-C, SIGTERM o al cerrarse la tubería. Los cambios de estado se redibujan de inmediato; un panel inactivo solo lee un archivo pequeño por segundo. Las ejecuciones vivas comparten una barra lateral numerada, así que el trabajo en paralelo se ve como un grupo y no como filas inconexas. Una fila en espera muestra primero la ejecución que ocupa el hueco y luego la posición en cola, porque una celda estrecha se trunca por la derecha y el ocupante es la información accionable. `--once` imprime un único fotograma en texto plano,
-que es lo que captura [docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/watch-panel.log), procedente de 40 ejecuciones reales.
+que es lo que captura [docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/watch-panel.log), procedente de 40 ejecuciones reales.
 
 **`report`** renderiza las ejecuciones registradas en un solo archivo HTML: CSS inline, SVG inline,
 sin scripts, fuentes, imágenes ni conexión de red. Tiene una línea de tiempo (inicio y fin de cada ejecución, más las fases de planificación/ejecución/agregación derivadas); un diagrama de carriles cuyo número de carriles equivale al pico de concurrencia; curvas acumuladas de llamadas al modelo y gasto; anotaciones explícitas de fallos, cancelaciones e interrupciones; y una tabla de ejecuciones. La cadena de reintentos de cada
 worker y su proporción del tiempo de pared de la ejecución se listan junto al resultado, así que una subtarea cara e inestable se ve, y no solo su fallo final.
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)
 es el informe de 40 ejecuciones del e2e del host: ábrelo directamente, no solicita nada.
 Y
-[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/report-cli.log)
+[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/report-cli.log)
 registra el comando en sí y una auditoría sin referencias externas.
 
 **`doctor`** responde, antes que el host, a «si está instalado, ¿por qué no funciona nada?». Solo lee: no instala, no monta ni modifica el profile. Un bloque por comprobación —los archivos importados frente a la lista blanca `files`, los archivos declarados frente a lo que hay realmente en disco, la copia instalada frente al tarball publicado de la misma versión, el registro de bundles del profile y las trece herramientas registradas—, y cada fallo va seguido del comando que lo arregla.
@@ -971,7 +971,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$URL/runs"
 ```
 
 El contrato completo —rutas, ids de error, modelo de seguridad, ciclo de vida y ejemplos de
-cliente— está en [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md). Es opt-in, solo por loopback,
+cliente— está en [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md). Es opt-in, solo por loopback,
 sin modo remoto y sin modo sin autenticación.
 
 ## Consola de conversación
@@ -1289,8 +1289,8 @@ npm pack        # inspect what would ship
 ```
 
 Lo que significa «listo para publicar» está escrito como líneas marcables en
-[docs/DONE.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DONE.md); la mayoría de esos puntos remiten a ejecuciones reales del host registradas en
-[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e-2026-11-14.md).
+[docs/DONE.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DONE.md); la mayoría de esos puntos remiten a ejecuciones reales del host registradas en
+[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e-2026-11-14.md).
 
 Disposición del código: `lib/index.js` (plugin, schema de herramientas, formateo de ejecuciones),
 `lib/orchestrator.js` (ordenación, reintentos, presupuesto, cancelación, resume),

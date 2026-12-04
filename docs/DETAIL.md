@@ -1,4 +1,4 @@
-[中文](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DETAIL.zh.md) | English
+[中文](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DETAIL.zh.md) | English
 
 # Superagent
 
@@ -17,13 +17,13 @@ Long-horizon autonomous runs: give it one goal and it plans parallel subtasks, r
 The desktop app's Add plugin dialog accepts any of these three inputs:
 
 1. **Package name**: `@xiangyixie/dsh-superagent@0.25.0`
-2. **GitHub repository**: `https://github.com/LittleChenLiya/dsh-superagent`
+2. **GitHub repository**: `https://github.com/LittleChenLiya/teamlead`
 3. **Local directory**: `file:` followed by the absolute path of the checkout
 
 You can also add the plugin index on the Discover page and install from there:
 
 ```
-https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json
+https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json
 ```
 
 Upgrading is **remove-then-add**. Any other plugin in the same profile must also be removed before its new version is added; do not expect the dialog to replace it in place.
@@ -37,4 +37,4 @@ Workers plan and read/write files by default. Enable `commandWorkerPermission` w
 - Irreversible actions, uploads, and network destinations are policed, and a run can be stopped.
 - Cost is estimated from the configured price table. A model without a price is reported as `unpriced`, never as zero, and currencies are totalled separately rather than added together.
 
-The full commands, configuration, and design notes are in the [README](https://github.com/LittleChenLiya/dsh-superagent#readme).
+The full commands, configuration, and design notes are in the [README](https://github.com/LittleChenLiya/teamlead#readme).

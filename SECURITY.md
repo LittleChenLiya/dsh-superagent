@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting on
-<https://github.com/LittleChenLiya/dsh-superagent/security/advisories/new>, or
+<https://github.com/LittleChenLiya/teamlead/security/advisories/new>, or
 open an issue that describes the impact without a working exploit and ask for a
 private channel.
 

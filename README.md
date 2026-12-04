@@ -8,7 +8,7 @@
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![首屏一个示例入口，点下去三路并行，跑完给一份汇总](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+![首屏一个示例入口，点下去三路并行，跑完给一份汇总](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## 一条命令
 
@@ -63,15 +63,15 @@ dsh plugin --profile web add @xiangyixie/teamlead
 
 ### 任务线卡：几条活一起跑
 
-![控制台对话里的任务线卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![控制台对话里的任务线卡](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### 全部完成：汇总与产物
 
-![全部完成的汇总与产物](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![全部完成的汇总与产物](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### 需要你点头时，才出现一张卡
 
-![等待决定的审批卡](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![等待决定的审批卡](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## 和开一堆会话的区别
 
@@ -108,7 +108,7 @@ dsh plugin --profile web add @xiangyixie/teamlead
 
 ## 文档
 
-如果它替你把多个会话之间的调度省下来了，点个 Star 让这件事继续做下去：[Star](https://github.com/LittleChenLiya/dsh-superagent)
+如果它替你把多个会话之间的调度省下来了，点个 Star 让这件事继续做下去：[Star](https://github.com/LittleChenLiya/teamlead)
 
 - [完整中文手册](README.zh.md)（配置项、故障排查、内部结构）
 - [宿主兼容性](docs/host-compat.md)

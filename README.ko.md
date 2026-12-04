@@ -4,7 +4,7 @@
 
 목표 하나를 주면 병렬로 돌릴 수 있는 작업 라인으로 나눠 여러 하위 에이전트에 맡기고, 마지막에 보고서 한 부로 합칩니다. 호스트 없이도 쓸 수 있고, DeepSeek Harness 안에서도 쓸 수 있습니다.
 
-![데스크톱 작업 패널](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/desktop-playtest.jpg)
+![데스크톱 작업 패널](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/desktop-playtest.jpg)
 
 ## 호스트 없이: 명령 하나
 
@@ -55,7 +55,7 @@ dsh-superagent는 그 층을 대신 맡습니다. 목표를 한 문장 건네면
 - 라인마다 진행을 확인하고 다음 단계를 재촉한다
 - 여러 갈래 산출물을 한곳에 복사하고 요약을 직접 쓴다
 
-![데스크톱 사이드바의 「슈퍼 에이전트」 진입점](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
+![데스크톱 사이드바의 「슈퍼 에이전트」 진입점](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/sidebar-entry.png)
 
 ## 30초 시작하기
 
@@ -87,15 +87,15 @@ dsh-superagent는 그 층을 대신 맡습니다. 목표를 한 문장 건네면
 
 ### 작업 라인 카드: 여러 작업을 함께 실행
 
-![콘솔 대화의 작업 라인 카드](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![콘솔 대화의 작업 라인 카드](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### 전부 완료: 종합과 산출물
 
-![전부 완료된 종합과 산출물](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![전부 완료된 종합과 산출물](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### 당신의 승인이 필요할 때만 카드가 나타난다
 
-![결정을 기다리는 승인 카드](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![결정을 기다리는 승인 카드](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## 빠른 시작
 
@@ -111,7 +111,7 @@ dsh-superagent는 그 층을 대신 맡습니다. 목표를 한 문장 건네면
 dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
-설치 후 **DSH를 재시작**하세요. 플러그인은 호스트가 시작될 때 한 번만 로드됩니다. 「발견」 페이지에서 [플러그인 인덱스](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)를 추가한 뒤 그 인덱스에서 설치할 수 있습니다. 업그레이드는 항상 먼저 `remove`한 다음 `add`합니다.
+설치 후 **DSH를 재시작**하세요. 플러그인은 호스트가 시작될 때 한 번만 로드됩니다. 「발견」 페이지에서 [플러그인 인덱스](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json)를 추가한 뒤 그 인덱스에서 설치할 수 있습니다. 업그레이드는 항상 먼저 `remove`한 다음 `add`합니다.
 
 ### 2. 모델 하나 구성
 
@@ -237,7 +237,7 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 | `mcpMemory.env` | `{}` | stdio 환경 변수. 값은 `$NAME` 또는 `{ env: "NAME" }`로 참조할 수 있습니다. |
 | `mcpMemory.url` | 비어 있음 | streamable-http의 절대 HTTP(S) 주소. 자격 증명을 내장해서는 안 됩니다. |
 | `mcpMemory.headers` | `{}` | streamable-http 요청 헤더. 자격 증명은 환경 변수 참조를 권장합니다. |
-| `controlPort` | 꺼짐 | 임베드 인터페이스의 루프백 포트. `0`이면 시스템이 빈 포트를 고릅니다. [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md)를 참고하세요. |
+| `controlPort` | 꺼짐 | 임베드 인터페이스의 루프백 포트. `0`이면 시스템이 빈 포트를 고릅니다. [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md)를 참고하세요. |
 | `workspaceIsolation` | `false` | 각 worker에게 자체 git worktree를 주어 병렬 worker가 서로 덮어쓰지 않게 합니다. [worker별 작업 공간 격리](#worker별-작업-공간-격리)를 참고하세요. |
 | `workspaceRoot` | 세션 디렉터리(`workspaceBase` 참고) | `workspaceIsolation`이 켜져 있을 때 worker가 격리되는 저장소. 최소 한 번의 커밋이 있는 git 작업 트리여야 합니다. |
 | `workspaceBase` | `session` | 격리의 기준 디렉터리. `session`은 현재 세션의 디렉터리(또는 git이 그것에서 해석해 낸 저장소 루트)를 쓰고, `workspaceRoot`는 같은 디렉터리를 가리킬 때만 적용됩니다. `config`는 이전 동작을 복원해 항상 `workspaceRoot`를 사용합니다. 둘이 일치하지 않으면 status가 `workspace warning`을 출력하고 로그에 설명하며, 조용히 다른 프로젝트로 바꾸지 않습니다. |
@@ -700,7 +700,7 @@ run 주위에는 서로 독립적인 두 계층이 있습니다. **정책**은 �
 
 ### 정책
 
-[docs/policy.example.json](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/policy.example.json)을
+[docs/policy.example.json](https://github.com/LittleChenLiya/teamlead/blob/main/docs/policy.example.json)을
 `<stateDir>/policy.json`로 복사하거나, `policyFile`로 다른 파일을 지정하세요. 규칙은 이 순서로 매칭됩니다:
 
 1. `paths.deny` / `commands.deny` 패턴 -> `deny`(deny가 항상 우선);
@@ -827,11 +827,11 @@ run 노트북의 동작은 이전과 완전히 동일합니다.
 
 ## 관찰과 보고
 
-![run 보고서 미리보기](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-preview.jpg?raw=true)
+![run 보고서 미리보기](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-preview.jpg?raw=true)
 
 _40회의 실제 호스트 run으로 렌더링한 보고서 상단. 전체 페이지(타임라인,
 스윔레인 다이어그램, 호출과 비용 곡선, 실패 표시, run 표)는
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)에 있습니다._
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)에 있습니다._
 
 패키지에는 운영 도구 다섯 개가 들어 있으며, 세션이 필요 없고 런타임 의존성도 늘리지 않습니다. `watch`, `report`, `archive`, `sync`는
 도구와 같은 영속 run 파일을 읽고, `doctor`는 설치 자체를 검사합니다.
@@ -853,15 +853,15 @@ profile의 링커가 bin 링크를 만들었다면(npm은 만듭니다), 같은 
 `stateDir`를 설정했다면 그것을 넘기세요.
 
 **`watch`**는 대체 화면에서 각 run마다 한 줄을 그립니다. id, 상태, 한도 대비 사용한 호출 수, 경과 시간, 지금 무엇을 하는지, 그리고 부모 세션. Ctrl-C, SIGTERM 또는 파이프 닫힘 시 커서를 복원합니다. 상태 변화는 즉시 다시 그리고, 유휴 패널은 매초 작은 파일 하나만 읽습니다. 같은 시점에 살아 있는 run은 번호가 붙은 사이드바를 공유하므로, 병렬 작업이 서로 무관한 행이 아니라 한 묶음으로 보입니다. 대기 중인 행은 먼저 자리를 차지한 그 run을, 그다음 대기열 위치를 보여 줍니다. 좁은 셀은 오른쪽에서 잘리기 때문에, 자리 점유자가 바로 조작 가능한 정보이기 때문입니다. `--once`는 단일 프레임 일반 텍스트를 출력하며,
-[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/watch-panel.log)가 캡처한 것이 이것이고, 40회의 실제 run에서 왔습니다.
+[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/watch-panel.log)가 캡처한 것이 이것이고, 40회의 실제 run에서 왔습니다.
 
 **`report`**는 기록된 run을 하나의 HTML 파일로 렌더링합니다. 인라인 CSS, 인라인 SVG,
 스크립트, 폰트, 이미지, 네트워크 없음. 타임라인(각 run의 시작, 끝, 그리고 유도된 계획/실행/병합 단계), 스윔레인 다이어그램(스윔레인 수는 최대 동시성과 같음), 누적 모델 호출과 비용 곡선, 명확한 실패·취소·중단 표시, 그리고 run 표가 있습니다. 각
 worker의 재시도 체인과 그것이 run 벽시계에서 차지한 비율은 결과 옆에 나열되므로, 값비싸고 변덕스러운 하위 작업이 최종 실패만이 아니라 그것 자체로 보입니다.
-[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html)
+[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html)
 은 호스트 e2e의 40-run 보고서입니다. 바로 열면 되고, 아무것도 요청하지 않습니다.
 그리고
-[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/report-cli.log)
+[docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/report-cli.log)
 는 명령 자체와 외부 참조가 0인 감사를 기록합니다.
 
 **`doctor`**는 호스트 이전에 "설치는 되었는데 왜 아무것도 작동하지 않는가?"를 답합니다. 읽기 전용입니다. 설치, 마운트, profile 수정을 하지 않습니다. 검사마다 한 블록입니다. 가져온 파일 대 `files` 허용 목록, 선언된 파일 대 디스크 실상, 설치된 사본 대 같은 버전의 배포된 tarball, profile의 bundle 등록, 그리고 등록된 열세 개 도구. 각 실패 뒤에는 그것을 고칠 수 있는 명령이 붙습니다.
@@ -954,7 +954,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$URL/runs"
 ```
 
 전체 계약(라우트, 오류 id, 보안 모델, 수명 주기, 클라이언트
-예시)은 [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md)에 있습니다. 선택적으로 켜며, 루프백만 사용하고,
+예시)은 [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md)에 있습니다. 선택적으로 켜며, 루프백만 사용하고,
 원격 모드도, 인증 없는 모드도 없습니다.
 
 ## 대화 콘솔
@@ -1292,8 +1292,8 @@ npm pack        # inspect what would ship
 ```
 
 "배포 가능"이 무엇을 뜻하는지는 체크 가능한 행들로
-[docs/DONE.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DONE.md)에 적혀 있으며, 그중 대부분의 항목이 가리키는 실제 호스트 실행 기록은
-[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e-2026-11-14.md)에 있습니다.
+[docs/DONE.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DONE.md)에 적혀 있으며, 그중 대부분의 항목이 가리키는 실제 호스트 실행 기록은
+[docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e-2026-11-14.md)에 있습니다.
 
 코드 배치: `lib/index.js`(플러그인, 도구 schema, run 포매팅),
 `lib/orchestrator.js`(정렬, 재시도, 예산, 취소, resume),

@@ -8,7 +8,7 @@
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![空の画面のサンプルを押すと3本が並行し、最後にまとめが出る](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/demo.gif)
+![空の画面のサンプルを押すと3本が並行し、最後にまとめが出る](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## コマンド1つ
 
@@ -82,7 +82,7 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 - 各ラインの進捗を見て、次の一手を催促する
 - 何本かの成果物を1か所にコピーして、自分でサマリーを書く
 
-![デスクトップ版サイドバーの「スーパーエージェント」入口](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/sidebar-entry.png)
+![デスクトップ版サイドバーの「スーパーエージェント」入口](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/sidebar-entry.png)
 
 ## 30秒で始める
 
@@ -114,15 +114,15 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 
 ### タスクラインカード：複数の作業を同時に走らせる
 
-![コンソール会話のタスクラインカード](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-task-lines.png)
+![コンソール会話のタスクラインカード](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-task-lines.png)
 
 ### すべて完了：サマリーと成果物
 
-![すべて完了したサマリーと成果物](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/console-summary.png)
+![すべて完了したサマリーと成果物](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/console-summary.png)
 
 ### あなたの承認が必要なときだけカードが出る
 
-![決定待ちの承認カード](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/docs/images/approval-card.png)
+![決定待ちの承認カード](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/approval-card.png)
 
 ## クイックスタート
 
@@ -138,7 +138,7 @@ dsh-superagent はその層を引き受けます。目標をひとつ渡すと�
 dsh plugin --profile web add @xiangyixie/teamlead
 ```
 
-インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/dsh-superagent/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
+インストール後に**DSH を再起動**します。プラグインはホスト起動時に一度だけ読み込まれます。「発見」ページから[プラグインインデックス](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/plugin-index.json)を追加し、そこからインストールできます。アップグレードは必ず先に `remove` してから `add` します。
 
 ### 2. モデルを設定する
 
@@ -264,7 +264,7 @@ export DEEPSEEK_API_KEY=sk-...      # PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
 | `mcpMemory.env` | `{}` | stdio 環境変数。値は `$NAME` または `{ env: "NAME" }` で参照できます。 |
 | `mcpMemory.url` | 空 | streamable-http の絶対 HTTP(S) アドレス。資格情報を埋め込んではいけません。 |
 | `mcpMemory.headers` | `{}` | streamable-http リクエストヘッダ。資格情報は環境変数参照を推奨。 |
-| `controlPort` | オフ | 埋め込みインターフェイスのループバックポート。`0` で空きポートを OS に選ばせます。[docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md) を参照。 |
+| `controlPort` | オフ | 埋め込みインターフェイスのループバックポート。`0` で空きポートを OS に選ばせます。[docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md) を参照。 |
 | `workspaceIsolation` | `false` | 各 worker に専用の git worktree を与え、並行 worker 同士の上書きを防ぎます。[worker ごとのワークスペース分離](#worker-ごとのワークスペース分離)を参照。 |
 | `workspaceRoot` | セッションディレクトリ（`workspaceBase` 参照） | `workspaceIsolation` 有効時、worker を分離するリポジトリ。少なくとも1回コミットがある git 作業ツリーである必要があります。 |
 | `workspaceBase` | `session` | 分離の基準ディレクトリ。`session` は現在のセッションのディレクトリ（または git がそこから解決したリポジトリルート）を使い、`workspaceRoot` は同じディレクトリを指す場合のみ有効。`config` は従来の動作に戻し、常に `workspaceRoot` を使用。両者が一致しない場合、status は `workspace warning` を表示しログで説明しますが、黙って別のプロジェクトに切り替えることはありません。 |
@@ -653,7 +653,7 @@ run の周りには2つの独立した層があります。**ポリシー**は�
 
 ### ポリシー
 
-[docs/policy.example.json](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/policy.example.json) を `<stateDir>/policy.json` にコピーするか、`policyFile` で別のファイルを指定します。ルールはこの順序でマッチングします：
+[docs/policy.example.json](https://github.com/LittleChenLiya/teamlead/blob/main/docs/policy.example.json) を `<stateDir>/policy.json` にコピーするか、`policyFile` で別のファイルを指定します。ルールはこの順序でマッチングします：
 
 1. `paths.deny` / `commands.deny` パターン -> `deny`（deny は常に優先）；
 2. 明示的な `paths.allow` / `commands.allow` エントリ -> `allow`；
@@ -740,9 +740,9 @@ run は意図的に分離されています。planner も worker も白紙から
 
 ## 観察とレポート
 
-![run レポートのプレビュー](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-preview.jpg?raw=true)
+![run レポートのプレビュー](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-preview.jpg?raw=true)
 
-_40回の実際のホスト run からレンダリングされたレポートの冒頭。完全なページ——タイムライン、スイムレーン図、呼び出しとコストの曲線、失敗の注釈、run テーブル——は [docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html) にあります。_
+_40回の実際のホスト run からレンダリングされたレポートの冒頭。完全なページ——タイムライン、スイムレーン図、呼び出しとコストの曲線、失敗の注釈、run テーブル——は [docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html) にあります。_
 
 パッケージには運用ツールが5つ含まれ、セッションを必要とせず、ランタイム依存も増やしません。`watch`、`report`、`archive`、`sync` はツールと同じ永続 run ファイルを読み、`doctor` はインストール自体を検査します。
 
@@ -758,9 +758,9 @@ profile のリンカが bin リンクを作成した場合（npm は作成しま
 
 `watch`、`report`、`archive` はすべて `--state-dir <path>` を受け付け、デフォルトは `$DSH_HOME/state/superagent` です。プラグイン設定でカスタムの `stateDir` を設定している場合はそれを渡してください。
 
-**`watch`** は代替スクリーン上で各 run を1行に描画します。id、状態、使用済み呼び出し数と上限、経過時間、今何をしているか、そして親セッションです。Ctrl-C、SIGTERM、またはパイプのクローズでカーソルを復元します。状態変化は即座に再描画され、アイドルパネルは毎秒小さなファイルを1つ読むだけです。同時に生きている run は番号付きサイドバーを共有するため、並行作業は無関係な行ではなく1つのグループに見えます。待機中の行はまず空き枠を占めている run を表示し、次にキュー位置を表示します。狭いセルは右から切り詰められ、占有者こそが操作可能な情報だからです。`--once` は単一フレームのプレーンテキストを表示し、[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/watch-panel.log) がキャプチャしているのはこれで、40回の実際の run から来ています。
+**`watch`** は代替スクリーン上で各 run を1行に描画します。id、状態、使用済み呼び出し数と上限、経過時間、今何をしているか、そして親セッションです。Ctrl-C、SIGTERM、またはパイプのクローズでカーソルを復元します。状態変化は即座に再描画され、アイドルパネルは毎秒小さなファイルを1つ読むだけです。同時に生きている run は番号付きサイドバーを共有するため、並行作業は無関係な行ではなく1つのグループに見えます。待機中の行はまず空き枠を占めている run を表示し、次にキュー位置を表示します。狭いセルは右から切り詰められ、占有者こそが操作可能な情報だからです。`--once` は単一フレームのプレーンテキストを表示し、[docs/e2e/transcripts/watch-panel.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/watch-panel.log) がキャプチャしているのはこれで、40回の実際の run から来ています。
 
-**`report`** は記録された run を1つの HTML ファイルにレンダリングします。インライン CSS、インライン SVG、スクリプト、フォント、画像、ネットワーク接続を含みません。タイムライン（各 run の開始、終了、導出された計画/実行/マージ段階）、スイムレーン図（レーン数はピーク並行数に等しい）、累積モデル呼び出しとコストの曲線、失敗、キャンセル、中断の明確な注釈、そして run テーブルがあります。各 worker のリトライチェーンとそれが run の実時間に占める割合は結果の隣に列挙されるため、高コストで不安定なサブタスクが最終的な失敗だけでなく見えるようになります。[docs/report-sample.html](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/report-sample.html) はホスト e2e の40-run レポートで、直接開けば何も要求しません。そして [docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e/transcripts/report-cli.log) はコマンド自体と、外部参照ゼロの監査を記録しています。
+**`report`** は記録された run を1つの HTML ファイルにレンダリングします。インライン CSS、インライン SVG、スクリプト、フォント、画像、ネットワーク接続を含みません。タイムライン（各 run の開始、終了、導出された計画/実行/マージ段階）、スイムレーン図（レーン数はピーク並行数に等しい）、累積モデル呼び出しとコストの曲線、失敗、キャンセル、中断の明確な注釈、そして run テーブルがあります。各 worker のリトライチェーンとそれが run の実時間に占める割合は結果の隣に列挙されるため、高コストで不安定なサブタスクが最終的な失敗だけでなく見えるようになります。[docs/report-sample.html](https://github.com/LittleChenLiya/teamlead/blob/main/docs/report-sample.html) はホスト e2e の40-run レポートで、直接開けば何も要求しません。そして [docs/e2e/transcripts/report-cli.log](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e/transcripts/report-cli.log) はコマンド自体と、外部参照ゼロの監査を記録しています。
 
 **`doctor`** はホストより前に「インストールはされたのに、なぜ何も動かないのか？」に答えます。読み取り専用で、インストールもマウントも profile の変更も行いません。チェックごとに1ブロックです——インポートされたファイル対 `files` ホワイトリスト、宣言されたファイル対ディスクの実状、インストールされたコピー対同バージョンの公開 tarball、profile の bundle 登録、そして登録された13のツール——各失敗の後にはそれを修正できるコマンドが続きます。
 
@@ -839,7 +839,7 @@ TOKEN=$(node -e "console.log(require('$STATE/control.json').token)")
 curl -s -H "Authorization: Bearer $TOKEN" "$URL/runs"
 ```
 
-完全な契約——ルート、エラー id、セキュリティモデル、ライフサイクル、クライアント例——は [docs/embedding.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/embedding.md) にあります。オプションで有効化され、ループバックのみで、リモートモードも認証なしモードもありません。
+完全な契約——ルート、エラー id、セキュリティモデル、ライフサイクル、クライアント例——は [docs/embedding.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/embedding.md) にあります。オプションで有効化され、ループバックのみで、リモートモードも認証なしモードもありません。
 
 ## 会話コンソール
 
@@ -1065,7 +1065,7 @@ npm test        # node:test, fake store and fake child spawner, no network
 npm pack        # inspect what would ship
 ```
 
-「リリース可能」とは何かをチェック可能な行として書いたものが [docs/DONE.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/DONE.md) にあり、その大部分の項目が指す実際のホスト実行記録は [docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/dsh-superagent/blob/main/docs/e2e-2026-11-14.md) にあります。
+「リリース可能」とは何かをチェック可能な行として書いたものが [docs/DONE.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/DONE.md) にあり、その大部分の項目が指す実際のホスト実行記録は [docs/e2e-2026-11-14.md](https://github.com/LittleChenLiya/teamlead/blob/main/docs/e2e-2026-11-14.md) にあります。
 
 コードレイアウト：`lib/index.js`（プラグイン、ツール schema、run フォーマット）、`lib/orchestrator.js`（順序付け、リトライ、予算、キャンセル、resume）、`lib/store.js`（原子的な run ファイル、キャンセルマーカー、隔離）、`lib/errors.js`（読みやすいエラーテキスト）、`lib/usage.js`（セッションログ解析）、`lib/control.js`（オプションのローカル HTTP インターフェイス）。
 

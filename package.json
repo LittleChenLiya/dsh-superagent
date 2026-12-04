@@ -6,11 +6,11 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LittleChenLiya/dsh-superagent.git"
+    "url": "git+https://github.com/LittleChenLiya/teamlead.git"
   },
-  "homepage": "https://github.com/LittleChenLiya/dsh-superagent#readme",
+  "homepage": "https://github.com/LittleChenLiya/teamlead#readme",
   "bugs": {
-    "url": "https://github.com/LittleChenLiya/dsh-superagent/issues"
+    "url": "https://github.com/LittleChenLiya/teamlead/issues"
   },
   "main": "lib/entry.js",
   "icon": "./icon.svg",
