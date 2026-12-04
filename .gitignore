@@ -16,6 +16,9 @@ state/
 *.cancel
 *.corrupt-*
 
+# throwaway verification runs (real CLI transcripts, temp workspaces, logs)
+qa/
+
 # logs and editor/OS noise
 *.log
 # ...except the E2E transcripts: DONE.md cites them as evidence, so they must
