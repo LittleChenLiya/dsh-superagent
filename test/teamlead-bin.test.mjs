@@ -19,9 +19,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixture = path.join(root, 'test', 'fixtures', 'fake-agent-cli.mjs')
 const agentCommand = `"${process.execPath}" "${fixture}"`
 
-function startBin(script, args, { input = null, timeoutMs = 90_000 } = {}) {
+function startBin(script, args, { input = null, timeoutMs = 90_000, env = process.env } = {}) {
   const child = spawn(process.execPath, [path.join(root, 'bin', script), ...args], {
     cwd: root,
+    env,
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
   })
@@ -51,8 +52,18 @@ async function tempDirs(t) {
   const stateDir = await mkdtemp(path.join(os.tmpdir(), 'teamlead-bin-state-'))
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'teamlead-bin-work-'))
   t.after(async () => {
-    await rm(stateDir, { recursive: true, force: true })
-    await rm(workspace, { recursive: true, force: true })
+    // A killed process can leave a grandchild holding the workspace as its
+    // working directory; Windows refuses to remove a locked directory, so give
+    // that child a moment to exit.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      try {
+        await rm(stateDir, { recursive: true, force: true })
+        await rm(workspace, { recursive: true, force: true })
+        return
+      } catch {
+        await new Promise(resolve => setTimeout(resolve, 300))
+      }
+    }
   })
   return { stateDir, workspace }
 }
@@ -118,6 +129,43 @@ test('teamlead-mcp answers a session and finishes a run over stdio', async t => 
   assert.equal(call.result.isError, undefined)
   assert.match(call.result.content[0].text, /子任务已经执行/u)
   assert.equal(call.result.structuredContent.run.status, 'completed')
+})
+
+test('a run left behind by a dead process is adopted by resume', async t => {
+  const { stateDir, workspace } = await tempDirs(t)
+  // The first process gets a backend that never answers, so it is still
+  // running when the process is killed.
+  const first = startBin('teamlead.js', [
+    'run', '写一份说明',
+    '--agent-command', agentCommand,
+    '--state-dir', stateDir,
+    '--cwd', workspace,
+    '--wait', '300',
+    '--json',
+  ], { env: { ...process.env, FAKE_AGENT_HANG_MS: '3000' } })
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  first.child.kill()
+  await first.done.catch(() => {})
+
+  const listed = await startBin('teamlead.js', ['list', '--state-dir', stateDir, '--json']).done
+  assert.equal(listed.code, 0, listed.stderr)
+  const runs = JSON.parse(listed.stdout)
+  assert.ok(runs.length > 0, 'the interrupted run must still be listed')
+  const id = runs[0].id
+
+  // A different pid, the same state directory: this is the "kill it and pick
+  // it up tomorrow" path, and it needs the session id to be stable.
+  const resumed = await startBin('teamlead.js', [
+    'resume', id,
+    '--agent-command', agentCommand,
+    '--state-dir', stateDir,
+    '--cwd', workspace,
+    '--wait', '120',
+    '--json',
+  ]).done
+  assert.equal(resumed.code, 0, resumed.stderr)
+  const run = JSON.parse(resumed.stdout)
+  assert.equal(run.status, 'completed', run.error ?? '')
 })
 
 test('an unknown flag stops the MCP entry point with a usage message on stderr', async () => {

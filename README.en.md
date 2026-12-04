@@ -23,10 +23,11 @@ What happens, in order:
 3. It watches each line; a failure keeps its reason instead of claiming success.
 4. It merges everything into one report and prints it.
 
-Progress and reports live under `~/.teamlead/state`, so killing the process does not lose the run:
+Progress and reports live under `~/.teamlead/state`, so a killed process can be picked up again:
 
 ```bash
 teamlead status <runId> --wait 600   # keep waiting until it ends or times out
+teamlead resume <runId>              # continue from the recorded plan after a crash
 teamlead report <runId>              # print the merged report only
 teamlead cancel <runId>              # stop the lines that are still running
 teamlead list                        # recent runs
@@ -36,6 +37,31 @@ teamlead doctor                      # which command is used, where state lives
 Run `teamlead doctor` first: it tells you whether `claude` / `codex` are on PATH. Child agents use those CLIs' own login state; teamlead never stores a key.
 
 Any other command works too: `--agent-command "gemini -p -"`, as long as it reads the prompt from stdin and writes the answer to stdout; the whole line can also live in `TEAMLEAD_AGENT_COMMAND`.
+
+## One real run
+
+`--backend codex` in an empty directory, told to write `hello.txt`:
+
+```
+$ teamlead run "create hello.txt here with the text teamlead ok" --backend codex
+[teamlead] started 20261204T021135-aa53
+20261204T021135-aa53  completed  2/2 subtasks done
+
+- Create the text file: done, hello.txt contains "teamlead ok" (11 bytes).
+- Check the contents: the file exists and matches what was asked.
+```
+
+Kill it halfway, come back later:
+
+```
+$ teamlead list
+20261204T021325-d6ef  interrupted  0/1 subtasks done  host process stopped while the run was active
+
+$ teamlead resume 20261204T021325-d6ef
+20261204T021325-d6ef  completed  1/1 subtasks done
+```
+
+The output above is from a real terminal, not edited by hand beyond translating the Chinese report.
 
 ## Plug into Claude Code / Cursor (MCP)
 
@@ -49,7 +75,7 @@ Add one block to your MCP config and dispatch work from your own conversation:
 }
 ```
 
-Five tools are exposed: `teamlead_run`, `teamlead_status`, `teamlead_list`, `teamlead_report`, `teamlead_cancel`. A model can pass `waitSeconds` to wait for a result, or take the `runId` and check back later.
+Six tools are exposed: `teamlead_run`, `teamlead_status`, `teamlead_resume`, `teamlead_list`, `teamlead_report`, `teamlead_cancel`. A model can pass `waitSeconds` to wait for a result, or take the `runId` and check back later.
 
 ## Use it inside DeepSeek Harness
 

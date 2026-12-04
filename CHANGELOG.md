@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.12 — 2026-12-04
+
+- 新增 `teamlead resume <runId>`：进程被杀掉、运行停在 `interrupted` 后，用同一个状态目录再起一个进程就能接手，接着记录下来的计划跑。
+- 独立运行的身份从「进程 id」改成「状态目录」，否则新进程会被当成陌生人，拒绝接手旧运行；进程一退出就把它标成 `interrupted`，不再假装还在跑。
+- MCP 增加第六个工具 `teamlead_resume`，Claude Code / Cursor 里也能接着跑中断的运行。
+- 首屏换成一次真实运行的原始输出（`--backend codex`），包括进程被杀掉后 `resume` 跑完的那一段。
+
 ## 0.27.11 — 2026-12-04（以 `@xiangyixie/teamlead` 重新发布）
 
 - 新增独立运行：`teamlead run "<目标>"` 不依赖 DSH，子任务用本机已安装、已登录的 `claude` 或 `codex` 执行；`status` / `list` / `report` / `cancel` / `doctor` 配套命令齐全，状态默认写到 `~/.teamlead/state`，进程退出后仍可接着查。

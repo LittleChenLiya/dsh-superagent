@@ -10,8 +10,10 @@ const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
 const prompt = Buffer.concat(chunks).toString('utf8')
 
-if (process.env.FAKE_AGENT_HANG === '1') {
-  await new Promise(resolve => setTimeout(resolve, 60_000))
+const hangMs = Number(process.env.FAKE_AGENT_HANG_MS
+  ?? (process.env.FAKE_AGENT_HANG === '1' ? 60_000 : 0))
+if (Number.isFinite(hangMs) && hangMs > 0) {
+  await new Promise(resolve => setTimeout(resolve, hangMs))
 }
 
 const isPlanner = prompt.includes('规划模型')

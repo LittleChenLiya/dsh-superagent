@@ -49,7 +49,7 @@ MCP の設定に1ブロック足すと、自分の会話からそのまま仕事
 }
 ```
 
-公開するツールは5つ：`teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。`waitSeconds` で結果を待つことも、`runId` だけ受け取って後で確認することもできます。
+公開するツールは6つ：`teamlead_run`、`teamlead_status`、`teamlead_resume`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。`waitSeconds` で結果を待つことも、`runId` だけ受け取って後で確認することもできます。
 
 ## DeepSeek Harness で使う
 

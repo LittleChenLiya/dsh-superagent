@@ -23,10 +23,11 @@ npx -y @xiangyixie/teamlead run "把 feedback.csv 的反馈归成三类高频问
 3. 盯每条线的进度；失败的留下原因，不假装成功。
 4. 合并成一份报告，直接打印出来。
 
-进度和报告都写在 `~/.teamlead/state`，进程被杀掉也不会丢：
+进度和报告都写在 `~/.teamlead/state`，进程被杀掉也能接着跑：
 
 ```bash
 teamlead status <runId> --wait 600   # 接着等，直到结束或超时
+teamlead resume <runId>              # 进程被杀掉后，从记录下来的计划接着跑
 teamlead report <runId>              # 只打印合并报告
 teamlead cancel <runId>              # 停掉还在跑的
 teamlead list                        # 最近的运行
@@ -36,6 +37,31 @@ teamlead doctor                      # 用的是哪个命令、状态存在哪
 先跑一次 `teamlead doctor`，它会告诉你 `claude` / `codex` 找不找得到。子 agent 用的是这两个命令自己的登录状态，teamlead 不存 key。
 
 换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
+
+## 一次真实运行
+
+`--backend codex`，让它在空目录里把 `hello.txt` 写出来：
+
+```
+$ teamlead run "在当前目录创建 hello.txt，内容写 teamlead ok。" --backend codex
+[teamlead] 已开始 20261204T021135-aa53
+20261204T021135-aa53  completed  2/2 子任务完成
+
+- 创建文本文件：已完成，hello.txt 的内容为 teamlead ok（11 字节）。
+- 核对文件内容：已确认文件存在且内容符合要求。
+```
+
+跑到一半把进程杀掉，第二天回来接着跑：
+
+```
+$ teamlead list
+20261204T021325-d6ef  interrupted  0/1 子任务完成  host process stopped while the run was active
+
+$ teamlead resume 20261204T021325-d6ef
+20261204T021325-d6ef  completed  1/1 子任务完成
+```
+
+`note.md` 里就是这次要的内容，子任务只做了必要的那几件事。
 
 ## 接到 Claude Code / Cursor（MCP）
 
@@ -49,7 +75,7 @@ teamlead doctor                      # 用的是哪个命令、状态存在哪
 }
 ```
 
-它暴露五个工具：`teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。模型可以用 `waitSeconds` 等结果，也可以先拿 `runId` 再回来查。
+它暴露六个工具：`teamlead_run`、`teamlead_status`、`teamlead_resume`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。模型可以用 `waitSeconds` 等结果，也可以先拿 `runId` 再回来查。
 
 ## 在 DeepSeek Harness 里用
 

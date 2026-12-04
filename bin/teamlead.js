@@ -23,6 +23,7 @@ const USAGE = `用法：teamlead <命令> [参数]
   teamlead list                列出最近的运行
   teamlead report <runId>      只打印合并报告
   teamlead cancel <runId>      取消还在跑的运行
+  teamlead resume <runId>      接着跑一次被中断的运行
   teamlead mcp                 作为 MCP 服务运行，供 Claude Code / Cursor 调用
   teamlead doctor              检查当前用的是哪个 agent 命令、状态存在哪
 
@@ -196,6 +197,14 @@ async function main(argv) {
   if (options.command === 'status') {
     if (!options.runId) throw new UsageError('status 需要 runId')
     const run = await runtime.status(options.runId, options.waitSeconds)
+    return printRun(runtime, run, options)
+  }
+
+  if (options.command === 'resume') {
+    if (!options.runId) throw new UsageError('resume 需要 runId')
+    const resumed = await runtime.resume(options.runId)
+    process.stderr.write(`[teamlead] 已接手 ${resumed.id}\n`)
+    const run = await waitForTerminal(runtime, resumed.id, options.waitSeconds)
     return printRun(runtime, run, options)
   }
 

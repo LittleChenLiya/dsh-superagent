@@ -44,6 +44,11 @@ function fakeRuntime({ report = '合并报告正文' } = {}) {
       calls.push(['list'])
       return [run]
     },
+    async resume(runId) {
+      calls.push(['resume', runId])
+      if (runId !== 'run-1') throw new Error(`unknown run ${runId}`)
+      return { ...run, status: 'running' }
+    },
     async cancel(runId) {
       calls.push(['cancel', runId])
       return { ...run, status: 'cancelled' }
@@ -124,6 +129,18 @@ test('teamlead_status passes the wait and renders subtask failures', async () =>
   assert.deepEqual(runtime.calls[0], ['status', 'run-1', 5])
   assert.match(response.result.content[0].text, /1\/2 完成/u)
   assert.match(response.result.content[0].text, /缺少输入/u)
+})
+
+test('teamlead_resume adopts an interrupted run and can wait for it', async () => {
+  const runtime = fakeRuntime()
+  const server = createMcpServer({ runtime })
+  const response = await server.handle(rpc('tools/call', {
+    name: 'teamlead_resume',
+    arguments: { runId: 'run-1', waitSeconds: 60 },
+  }))
+  assert.deepEqual(runtime.calls[0], ['resume', 'run-1'])
+  assert.deepEqual(runtime.calls[1], ['status', 'run-1', 60])
+  assert.equal(response.result.structuredContent.run.status, 'completed')
 })
 
 test('teamlead_list counts finished subtasks per run', async () => {

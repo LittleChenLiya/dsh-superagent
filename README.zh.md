@@ -22,7 +22,7 @@ teamlead doctor                      # 先检查 claude / codex 找不找得到
 
 换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
 
-Claude Code / Cursor 里想直接派活，就把下面这段加进 MCP 配置（暴露 `teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel` 五个工具）：
+Claude Code / Cursor 里想直接派活，就把下面这段加进 MCP 配置（暴露 `teamlead_run`、`teamlead_status`、`teamlead_resume`、`teamlead_list`、`teamlead_report`、`teamlead_cancel` 六个工具）：
 
 ```json
 {
