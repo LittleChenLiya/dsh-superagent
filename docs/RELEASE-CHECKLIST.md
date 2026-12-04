@@ -66,6 +66,14 @@ wired by the user, so each claim below says how far it was verified.
    matches the manifest, `plugin.json` version equals `package.json` version,
    the MCP server key matches what the commands call, and every `allowed-tools`
    entry is a real MCP tool name.
+6. `[x]` Published `0.27.14` (122 files, 2.3 MB) and listed it in
+   `plugin-index.json` at commit `ea96080`. Verified from outside the checkout:
+   `npx -y @xiangyixie/teamlead@0.27.14 doctor` and an MCP handshake that lists
+   the six tools.
+7. `[x]` Gotcha for next time: `npx -y @xiangyixie/teamlead@<new>` run from
+   inside this checkout fails with `'teamlead' is not recognized`. npm treats
+   the project itself as providing the package, skips the install, and then has
+   no shim to run. Run the smoke test from any other directory.
 
 ---
 
