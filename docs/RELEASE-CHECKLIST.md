@@ -1,4 +1,4 @@
-﻿# Release checklist — dsh-superagent
+﻿# Release checklist — teamlead
 
 Ordered by **external usability**: item 1 is what a stranger hits first, item 12
 is housekeeping. "User" below means "someone who installed the plugin and did
@@ -10,31 +10,27 @@ an offline test.
 
 ---
 
-## Rename release — steps that need registry or account access
+## Rename release — done 2026-12-04
 
-The repository already says teamlead (`package.json` name is
-`@xiangyixie/teamlead`), but npm and GitHub still carry the old names. A commit
-cannot change either; these steps must be run by the publisher:
+The package is `@xiangyixie/teamlead`, the repository is
+`LittleChenLiya/teamlead`, and the old package is deprecated.
 
-1. `[ ]` Log in first (`npm whoami` must answer), bump `version` and
-   `npm publish` the renamed package in the same commit. Everything else in
-   this checklist assumes the new name. `npm publish --dry-run` already
-   produces a valid 122-file tarball.
-2. `[ ]` `npm deprecate @xiangyixie/dsh-superagent "renamed: install @xiangyixie/teamlead"`
-   so the old package page says where to go. Deprecated packages stay
-   installable, which is what keeps existing profiles working.
-3. `[ ]` `npm view @xiangyixie/teamlead version` and install it once from a
-   clean profile before announcing anything.
-4. `[x]` Rename the GitHub repository to `teamlead`. GitHub redirects the web
+1. `[x]` Published `@xiangyixie/teamlead@0.27.11` (122 files, 2.3 MB). The
+   registry answered `202` and made the version readable about five minutes
+   later.
+2. `[x]` Deprecated every old version:
+   `npm deprecate @xiangyixie/dsh-superagent@<=0.27.11 "renamed: install @xiangyixie/teamlead"`.
+3. `[x]` `npx -y @xiangyixie/teamlead@0.27.11 doctor` installs from the
+   registry and finds `claude 2.1.278` and `codex-cli 0.142.0`.
+4. `[x]` Renamed the GitHub repository to `teamlead`. GitHub redirects the web
    URLs, but `raw.githubusercontent.com` links used by the README screenshots
    do not redirect, so every `docs/images/*` URL, `repository`/`homepage`/`bugs`
    field and docs link now points at `LittleChenLiya/teamlead`.
-5. `[ ]` Point `plugin-index.json` at the new package name plus its first
-   published version; the DSH discover page installs straight from that file.
-6. `[ ]` On a machine with `claude` or `codex` installed, run
-   `npx -y @xiangyixie/teamlead doctor`, then one short `run`, and paste the
-   real terminal output into the README first screen (the text transcript is
-   the stand-in until a recording exists).
+5. `[x]` `plugin-index.json` now names `@xiangyixie/teamlead` with its single
+   published `0.27.11` entry, sourced from commit `f2fc1c7`.
+6. `[ ]` Still needs a working agent CLI on this machine (both `claude` and
+   `codex` hang headless here): run `teamlead run` once and paste the real
+   terminal output into the README first screen, or record it.
 
 ---
 

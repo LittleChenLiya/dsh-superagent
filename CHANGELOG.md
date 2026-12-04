@@ -1,14 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.27.11 — 2026-12-04（以 `@xiangyixie/teamlead` 重新发布）
 
 - 新增独立运行：`teamlead run "<目标>"` 不依赖 DSH，子任务用本机已安装、已登录的 `claude` 或 `codex` 执行；`status` / `list` / `report` / `cancel` / `doctor` 配套命令齐全，状态默认写到 `~/.teamlead/state`，进程退出后仍可接着查。
 - 新增 MCP 服务：`teamlead mcp`（或 `teamlead-mcp`）通过 stdio 暴露 `teamlead_run`、`teamlead_status`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`，Claude Code、Cursor 可直接配置调用。
 - 子 agent 后端不再写死：`--agent-command` / `TEAMLEAD_AGENT_COMMAND` 可接任意从 stdin 读 prompt、向 stdout 写答案的命令；claude 风格 JSON 仍解析用量，其他输出按纯文本读。
 - 新增 bin 级端到端测试：真实启动 `teamlead run` 后用第二个进程读回报告，以及通过 `teamlead-mcp` 走完整 JSON-RPC 会话跑完一次运行。
 - 改名：对外统一为 teamlead，包名改为 `@xiangyixie/teamlead`。DSH 插件 id、工具名 `superagent_*` 与状态目录保持不变，旧安装和旧状态不用迁移。
-
-## 0.27.11 — 2026-12-03
 
 - 右侧工作台宽度改为跟随面板比例伸缩（300–420px），不再是固定 348px，和 DSH 普通会话的右栏观感对齐。
 - 工作台先列子会话：点一条就交给 DSH 原生子会话对话打开，宿主没提供这个能力时退回打开会话。

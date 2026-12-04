@@ -106,7 +106,7 @@ Restart DSH afterwards. The plugin runs on the session's model route, so no extr
 
 This project was called `dsh-superagent`, published as `@xiangyixie/dsh-superagent`. It is now teamlead, published as `@xiangyixie/teamlead`. Existing installs keep working; to upgrade, `remove` first and then `add`. The plugin id inside DSH, the tool names (`superagent_*`) and the state directory are unchanged, so old sessions and old state need no migration.
 
-The new package is still going through the npm release: until `npm view @xiangyixie/teamlead version` returns a version, keep installing the old name, `@xiangyixie/dsh-superagent@0.27.11`.
+Both names install: `@xiangyixie/teamlead` is live, and the old package is marked deprecated on npm with a pointer to the new one.
 
 ## Docs
 
