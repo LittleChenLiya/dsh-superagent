@@ -8,7 +8,7 @@ It runs with or without a host: a standalone CLI, an MCP server for Claude Code 
 
 [![npm](https://img.shields.io/npm/v/@xiangyixie/teamlead.svg)](https://www.npmjs.com/package/@xiangyixie/teamlead) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-![One example action on the empty state, three parallel lines, one merged note](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
+![One real run in a terminal: a one-line goal, child agents working in parallel, one merged report at the end](https://raw.githubusercontent.com/LittleChenLiya/teamlead/main/docs/images/demo.gif)
 
 ## One command
 
