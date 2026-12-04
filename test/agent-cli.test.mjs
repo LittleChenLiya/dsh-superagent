@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +16,7 @@ import {
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'fake-agent-cli.mjs')
 const echoFixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'echo-agent-cli.mjs')
+const promptFileFixture = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'prompt-file-agent-cli.mjs')
 
 /** The fake CLI, wired the way the claude preset is wired. */
 function fakeCli(extra = {}) {
@@ -104,6 +106,19 @@ test('a custom command gets the prompt on stdin and no added argument', async ()
   const seen = JSON.parse(result.output[0].text)
   assert.deepEqual(seen.args, [], 'the custom command must not receive a trailing "-"')
   assert.equal(seen.prompt, '原始提示')
+})
+
+test('{prompt_file} hands the prompt to a command that only takes a path, then removes it', async () => {
+  const agent = createAgentCli({
+    commandLine: `"${process.execPath}" "${promptFileFixture}" {prompt_file}`,
+  })
+  const result = await (await agent.spawnChild({ label: 'w1', prompt: '写一份摘要' })).result
+  assert.equal(result.stopReason, 'completed')
+  const seen = JSON.parse(result.output[0].text)
+  assert.equal(seen.text, '写一份摘要')
+  // The path is ours, so nothing the user typed reaches the shell string.
+  assert.match(seen.file, /teamlead-prompt-[0-9a-f-]+\.txt$/u)
+  assert.equal(existsSync(seen.file), false, 'the prompt file must not be left behind')
 })
 
 test('an unknown CLI output is read as text, a claude envelope keeps its usage', () => {

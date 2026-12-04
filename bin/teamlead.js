@@ -29,7 +29,8 @@ const USAGE = `用法：teamlead <命令> [参数]
 
 run 的选项：
   --backend <名字>    子 agent 用哪个已安装的命令（claude / codex，默认 claude）
-  --agent-command <命令>  自定义子 agent 命令：从 stdin 读 prompt，把答案写到 stdout
+  --agent-command <命令>  自定义子 agent 命令：从 stdin 读 prompt，把答案写到 stdout；
+                      命令里写 {prompt_file} 时改成读 teamlead 写好的临时文件
   --agent-env K=V     给子 agent 多带一个环境变量（可重复，K=V 写在一起）
   --cwd <目录>        这次运行的工作目录（默认当前目录）
   --state-dir <目录>  运行状态存哪（默认 ~/.teamlead/state）

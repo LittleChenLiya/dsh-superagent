@@ -36,7 +36,29 @@ teamlead doctor                      # which command is used, where state lives
 
 Run `teamlead doctor` first: it tells you whether `claude` / `codex` are on PATH. Child agents use those CLIs' own login state; teamlead never stores a key.
 
-Any other command works too: `--agent-command "gemini -p -"`, as long as it reads the prompt from stdin and writes the answer to stdout; the whole line can also live in `TEAMLEAD_AGENT_COMMAND`.
+### Bring your own agent command
+
+`claude` and `codex` are built in. Anything else goes through `--agent-command`, or the `TEAMLEAD_AGENT_COMMAND` env var. There is one rule: the command reads the prompt from stdin and writes the answer to stdout.
+
+```bash
+teamlead run "translate the README into English" --agent-command "opencode run"
+```
+
+The lines below follow each project's own docs. Apart from `claude` and `codex`, none of them is installed on this machine, so start with a one-line goal when you try one:
+
+| CLI | How to wire it | Notes |
+| --- | --- | --- |
+| Gemini CLI | `--agent-command "gemini"` | Piping into `gemini` is its headless mode and the answer goes to stdout. Add `--yolo` for it to actually edit files; without it you only get advice |
+| Qwen Code | `--agent-command "qwen"` | Same lineage as Gemini CLI, piped input is treated as headless input too; `-p "..."` works as well, but the prompt then has to sit in the argument |
+| OpenCode | `--agent-command "opencode run"` | The docs only promise `opencode run [message..]`; whether an empty message falls back to stdin is not documented, so switch commands if it fails |
+
+Some commands take no stdin and only accept a file holding the message (for example `aider`). Write `{prompt_file}` in the command line instead: teamlead writes the prompt to a temp file, substitutes its path, and removes the file afterwards.
+
+```bash
+teamlead run "turn note.md into a step list" --agent-command "aider --message-file {prompt_file} --yes-always"
+```
+
+Output from these commands is read as plain text; only the claude JSON envelope carries usage, so token counts for the rest are recorded as unknown. Commands not listed here (Cursor CLI, Crush, …) work as long as they satisfy the rule above; no flags are made up for the ones I have not installed.
 
 ### Point the child at another gateway
 
@@ -90,6 +112,28 @@ Add one block to your MCP config and dispatch work from your own conversation:
 ```
 
 Six tools are exposed: `teamlead_run`, `teamlead_status`, `teamlead_resume`, `teamlead_list`, `teamlead_report`, `teamlead_cancel`. A model can pass `waitSeconds` to wait for a result, or take the `runId` and check back later.
+
+### Install as a Claude Code plugin
+
+If you would rather not paste that config, install this repository as a plugin marketplace: the same MCP server is mounted for you, plus six slash commands.
+
+```bash
+claude plugin marketplace add LittleChenLiya/teamlead
+claude plugin install teamlead@teamlead
+```
+
+Then dispatch work from your own conversation:
+
+```
+/teamlead:run Group the feedback in feedback.csv into three themes, then write a one-page release note into deliverables/
+/teamlead:list
+/teamlead:status 20261204T021135-aa53
+/teamlead:report 20261204T021135-aa53
+/teamlead:resume 20261204T021325-d6ef
+/teamlead:cancel 20261204T021325-d6ef
+```
+
+The plugin carries no second implementation: a few command files and one `.mcp.json`, still pointing at `npx -y @xiangyixie/teamlead mcp`.
 
 ## Use it inside DeepSeek Harness
 

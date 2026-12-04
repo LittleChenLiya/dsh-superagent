@@ -1,6 +1,6 @@
 {
   "name": "@xiangyixie/teamlead",
-  "version": "0.27.13",
+  "version": "0.27.14",
   "description": "组长：把一个目标拆成几条并行的任务线，交给几个子 agent 跑，最后合并成一份报告。装不装宿主都能用。",
   "author": "Admire (LittleChenLiya)",
   "type": "module",

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "teamlead": {
+      "command": "npx",
+      "args": ["-y", "@xiangyixie/teamlead", "mcp"]
+    }
+  }
+}

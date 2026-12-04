@@ -36,7 +36,29 @@ teamlead doctor                      # 用的是哪个命令、状态存在哪
 
 先跑一次 `teamlead doctor`，它会告诉你 `claude` / `codex` 找不找得到。子 agent 用的是这两个命令自己的登录状态，teamlead 不存 key。
 
-换别的命令也行：`--agent-command "gemini -p -"`，只要它从 stdin 读 prompt、把答案写到 stdout；整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。
+### 换别的 agent 命令
+
+`claude` 和 `codex` 是内置的两家。别的命令用 `--agent-command` 接，整条命令也可以放进 `TEAMLEAD_AGENT_COMMAND`。规则只有一条：命令从 stdin 读到 prompt，把答案写到 stdout。
+
+```bash
+teamlead run "把 README 翻译成英文" --agent-command "opencode run"
+```
+
+下面几行按各家官方文档写。除 `claude` / `codex` 外，我这台机器上都没装，第一次用请先拿一句话的小目标试：
+
+| 命令 | 写法 | 说明 |
+| --- | --- | --- |
+| Gemini CLI | `--agent-command "gemini"` | 把内容管道给它就是非交互模式，答案直接打印。要它真去改文件得加 `--yolo`（全自动批准），不加只给建议 |
+| Qwen Code | `--agent-command "qwen"` | 和 Gemini CLI 同源，管道输入同样按非交互处理；`-p "..."` 也能用，但 prompt 得写在参数里 |
+| OpenCode | `--agent-command "opencode run"` | 官方只写了 `opencode run [message..]`；不给 message 时是否读 stdin 没有写死，跑不通就换个命令 |
+
+有的命令不读 stdin，只认一个放 prompt 的文件（例如 `aider`）：把命令里的那段换成 `{prompt_file}`，teamlead 会先把 prompt 写进临时文件，再把路径填进去，跑完删掉。
+
+```bash
+teamlead run "把 note.md 改成分步清单" --agent-command "aider --message-file {prompt_file} --yes-always"
+```
+
+这些命令的输出一律按纯文本读；只有 claude 那种 JSON 能读出用量，其余几家的 token 数记不到。没列到的命令（Cursor CLI、Crush 等）只要满足上面那一条也能接；我没装过的不替它们编参数。
 
 ### 子 agent 走别的网关
 
@@ -90,6 +112,28 @@ $ teamlead resume 20261204T021325-d6ef
 ```
 
 它暴露六个工具：`teamlead_run`、`teamlead_status`、`teamlead_resume`、`teamlead_list`、`teamlead_report`、`teamlead_cancel`。模型可以用 `waitSeconds` 等结果，也可以先拿 `runId` 再回来查。
+
+### 装成 Claude Code 插件
+
+不想手写上面那段配置，就把这个仓库当成插件市场装一次：装好自动挂上同一个 MCP 服务，另外多六个斜杠命令。
+
+```bash
+claude plugin marketplace add LittleChenLiya/teamlead
+claude plugin install teamlead@teamlead
+```
+
+然后直接在自己的对话里派活：
+
+```
+/teamlead:run 把 feedback.csv 的反馈归成三类高频问题，写进 deliverables/
+/teamlead:list
+/teamlead:status 20261204T021135-aa53
+/teamlead:report 20261204T021135-aa53
+/teamlead:resume 20261204T021325-d6ef
+/teamlead:cancel 20261204T021325-d6ef
+```
+
+插件里没有另一套实现，就是几个命令文件和一份 `.mcp.json`，服务仍然是 `npx -y @xiangyixie/teamlead mcp` 那一个。
 
 ## 在 DeepSeek Harness 里用
 

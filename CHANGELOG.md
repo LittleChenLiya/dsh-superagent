@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.14 — 2026-12-04
+
+- 新增 Claude Code 插件：`claude plugin marketplace add LittleChenLiya/teamlead` 再 `claude plugin install teamlead@teamlead`，装好自动挂上同一个 MCP 服务，并带 `/teamlead:run`、`status`、`report`、`resume`、`list`、`cancel` 六个命令。插件里没有第二套实现，只有几个命令文件和一份 `.mcp.json`。
+- `--agent-command` 支持 `{prompt_file}`：只认「把 prompt 放进文件」的命令（例如 `aider --message-file`）也能接。prompt 写进临时文件、路径由 teamlead 生成，跑完删掉。
+- README 增加「换别的 agent 命令」：Gemini CLI、Qwen Code、OpenCode 的写法按各家官方文档给全，没装过的命令不编参数；原先示例里的 `gemini -p -` 是猜的，已经换掉。
+- 新增两个测试：插件清单版本必须和 `package.json` 一致、命令里写的 MCP 工具必须真实存在。`claude plugin validate --strict` 对插件和 marketplace 都通过。
+
 ## 0.27.13 — 2026-12-04
 
 - 新增 `--agent-env KEY=VALUE`（可重复）：只给这次运行的子 agent 换环境变量，不用改全局配置。`claude` / `codex` 被指向宿主网关、headless 跑不起来时，可以用它在一条命令里换成中转地址。

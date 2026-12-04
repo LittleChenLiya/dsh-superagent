@@ -39,6 +39,36 @@ The package is `@xiangyixie/teamlead`, the repository is
 
 ---
 
+## Harness coverage — 0.27.14
+
+Built-in child backends stay at `claude` and `codex`, because those are the two
+CLIs whose headless invocation can be run on this machine. Everything else is
+wired by the user, so each claim below says how far it was verified.
+
+1. `[x]` `--agent-command` gained `{prompt_file}`: the prompt is written to a
+   temp file and its path replaces the marker, which is what a CLI taking
+   `--message-file` needs. Covered by `test/agent-cli.test.mjs` with a fixture
+   that reads the file and proves it is removed afterwards.
+2. `[x]` README (zh + en) lists Gemini CLI, Qwen Code and OpenCode with the
+   command that satisfies "prompt on stdin, answer on stdout", and states that
+   none of them is installed here. The old `gemini -p -` example was a guessed
+   flag and is gone.
+3. `[~]` Not verified: a real run through any CLI other than `claude` /
+   `codex`. Verify by installing one, then
+   `teamlead run "write ok.txt with the text ok" --agent-command "gemini"`, and
+   confirm the file exists before adding a preset for it.
+4. `[x]` Claude Code plugin: `.claude-plugin/marketplace.json` plus
+   `plugins/teamlead/{.claude-plugin/plugin.json,.mcp.json,commands/*.md}`.
+   `claude plugin validate --strict` passes for both the plugin and the
+   marketplace. Not verified: an actual `claude plugin marketplace add` and
+   install, which would write to this machine's user settings.
+5. `[x]` `test/claude-plugin.test.mjs` keeps the plugin honest: entry name
+   matches the manifest, `plugin.json` version equals `package.json` version,
+   the MCP server key matches what the commands call, and every `allowed-tools`
+   entry is a real MCP tool name.
+
+---
+
 ## P0 — blocks external use
 
 ### 1. Cross-process cancel only edits the state file `[x]`

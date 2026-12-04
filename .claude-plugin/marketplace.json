@@ -1,0 +1,16 @@
+{
+  "name": "teamlead",
+  "description": "把一句话目标拆成几条并行任务线，跑完合并成一份报告。",
+  "owner": {
+    "name": "Admire (LittleChenLiya)",
+    "url": "https://github.com/LittleChenLiya/teamlead"
+  },
+  "plugins": [
+    {
+      "name": "teamlead",
+      "source": "./plugins/teamlead",
+      "description": "在自己的对话里派活：并行子任务、进度、合并报告。装好就带 MCP 工具，不用另写配置。",
+      "category": "workflow"
+    }
+  ]
+}
